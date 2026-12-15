@@ -1,20 +1,20 @@
 # PetShop: guía para agentes
 
-Lee este archivo completo antes de escribir o revisar código. Si algo aquí contradice tu conocimiento previo, gana este archivo: Laravel Go es reciente y muchas APIs no están en tu entrenamiento. Ante la duda, consulta la documentación en https://laravel.com/go/docs.
+Lee este archivo completo antes de escribir o revisar código. Si algo aquí contradice tu conocimiento previo, gana este archivo. NestJS 11 y 12 cambian APIs respecto de versiones anteriores: ante la duda, consulta https://docs.nestjs.com y la guía de migración https://docs.nestjs.com/migration-guide.
 
 ## Stack
 
 | Área | Tecnología |
 | --- | --- |
-| Server | Go 1.27+, [Laravel Go](https://laravel.com/go) (router sobre `net/http`, modelos como structs, migraciones, auth, queues), PostgreSQL |
+| Server | [NestJS](https://docs.nestjs.com) (TypeScript), Prisma, PostgreSQL, Jest, `bun` |
 | Client | Next.js 16 (App Router), React 19, Tailwind, TypeScript estricto, `bun` |
 | Infra | Docker / docker-compose, GitHub Actions (imágenes en GHCR), Vercel (preview del client) |
 
-> **Estado actual:** `server/` todavía contiene el prototipo en NestJS. La migración a Laravel Go está planificada en el milestone **Server** (issues `SRV-*`). Hasta que termine, no agregues código nuevo al servidor NestJS.
+> **Estado actual:** `server/` usa NestJS 10. La migración a NestJS 12 (pasando por 11) está planificada en el milestone **Server**: ARQ-006 (ADR), SRV-001 (10 → 11) y SRV-013 (11 → 12). Hasta que cierre SRV-013, no agregues dependencias que fijen NestJS 10.
 
 ## Estructura
 
-- `server/`: API en Go con Laravel Go. Tests de aplicación en `server/tests/feature` (paquete `feature_test`).
+- `server/`: API en NestJS con Prisma. Un módulo por dominio en `server/src/<modulo>`; tests unitarios junto al código (`*.spec.ts`) y e2e en `server/test/` (`*.e2e-spec.ts`).
 - `client/`: tienda en Next.js. Sigue la estructura modular descrita en `README.md` (`modules/products`, `modules/orders`, `modules/users`).
 - `docs/design/`: referencia visual y funcional. **Antes de construir una pantalla, abre su prototipo** en `docs/design/prototype/` y usa los tokens de `docs/design/tokens.json`. Los criterios de aceptación por pantalla están en `docs/design/ui-ux-spec.md`.
 - `docs/specs/`: una spec por issue (`<ID>.md`), escrita con `docs/spec-template.md`.
@@ -23,7 +23,7 @@ Lee este archivo completo antes de escribir o revisar código. Si algo aquí con
 
 - **Un comando pesado por vez.** Nunca lances dos builds o suites en paralelo.
 - **Nunca la suite completa en local.** Solo los tests de lo que tocaste. La suite completa la corre GitHub Actions.
-- `go test` siempre con paquete y `-run`; vitest y Playwright de a un archivo; `docker compose build` de a un servicio.
+- Jest siempre con un archivo o `-t`; vitest y Playwright de a un archivo; `docker compose build` de a un servicio.
 
 Un hook (`.claude/hooks/guard-heavy-commands.sh`) bloquea los comandos que rompen esta regla.
 
@@ -32,12 +32,13 @@ Un hook (`.claude/hooks/guard-heavy-commands.sh`) bloquea los comandos que rompe
 ### Server (desde `server/`)
 
 ```bash
-laravel dev                                    # servidor local en http://127.0.0.1:8000
-laravel migrate                                # aplica migraciones (PostgreSQL por DATABASE_URL)
-laravel route:list
-go vet ./internal/<paquete>
-go test ./tests/feature -run TestCarrito       # un test o grupo; cada test usa su propia BD (RefreshDatabase)
-go build -o app .
+bun run start:dev                              # servidor local con recarga
+bunx prisma migrate dev                        # aplica migraciones (PostgreSQL por DATABASE_URL)
+bun run lint
+bunx tsc --noEmit
+bun run test -- src/cart/cart.service.spec.ts  # un archivo; -t "nombre" para un test
+bun run test:e2e -- test/cart.e2e-spec.ts      # un archivo e2e
+bun run build
 ```
 
 ### Client (desde `client/`)
@@ -61,16 +62,17 @@ gh run view <run-id> --log-failed
 
 ## Estándares por stack
 
-### Go / Laravel Go (server)
+### NestJS (server)
 
-- Handlers delgados: validan la entrada, llaman a un servicio de dominio y devuelven la respuesta. La lógica de negocio (precios, stock, cupones, totales) vive en servicios testeables sin HTTP.
+- Controllers delgados: validan la entrada, llaman a un servicio de dominio y devuelven la respuesta. La lógica de negocio (precios, stock, cupones, totales) vive en servicios testeables sin HTTP.
 - **Los precios y totales se calculan siempre en el server.** Nunca se confía en montos enviados por el cliente.
-- Dinero en enteros (centavos) o decimal exacto; nunca `float64`.
+- Dinero en enteros (centavos) o decimal exacto; nunca `number` con decimales ni `Float` en Prisma.
 - Descontar stock y crear el pedido en una sola transacción.
-- Autorización con policies: un cliente solo ve y modifica sus propios carritos, direcciones y pedidos.
+- Autorización con guards: un cliente solo ve y modifica sus propios carritos, direcciones y pedidos.
 - Errores de validación con código 422 y mensajes por campo; 401 sin sesión, 403 sin permiso, 404 si no existe o no es visible.
-- Tests: feature tests con `tests.New(t)` contra las rutas reales, más tests unitarios de los servicios de dominio.
-- `gofmt` y `go vet` limpios. Errores envueltos con `%w`; nada de `panic` para flujo normal.
+- Validación con DTOs y `ValidationPipe` (`whitelist: true`).
+- Tests: e2e con `@nestjs/testing` y supertest contra las rutas reales, más tests unitarios de los servicios de dominio.
+- ESLint y Prettier limpios. Errores HTTP con las excepciones de Nest (`NotFoundException`, etc.), no `throw` de strings.
 
 ### Next.js / React (client)
 
@@ -88,7 +90,7 @@ Un issue pasa a **Ready** (etiqueta `status:ready`) solo si:
 
 1. Tiene un ID con prefijo de área en el título (`SRV-` server, `ARQ-` arquitectura, `WEB-` client) y está en su milestone.
 2. Los criterios de aceptación usan Dado / Cuando / Entonces y cada uno se puede verificar con un test o un comando.
-3. Si toca un endpoint o una vista protegida: nombra el rol o policy y un criterio de 401/403.
+3. Si toca un endpoint o una vista protegida: nombra el rol o guard y un criterio de 401/403.
 4. Tiene el fuera de alcance escrito.
 5. No tiene dependencias abiertas, o están marcadas como `Bloqueado por #…` con `status:blocked`.
 6. El tamaño es S o M. Un L se divide antes.
@@ -99,7 +101,7 @@ Un issue pasa a **Ready** (etiqueta `status:ready`) solo si:
 
 1. Hay tests nuevos que **fallaban antes** del cambio y pasan después.
 2. Lint, formato y typecheck limpios en los archivos tocados.
-3. Sin `TODO`, código comentado, `console.log`, `fmt.Println` de depuración ni secretos.
+3. Sin `TODO`, código comentado, `console.log` de depuración ni secretos.
 4. Se verificó uno por uno cada criterio de aceptación de la spec.
 5. PR pequeño, ligado a su issue (`SRV-xxx` / `#nnn`), con el título en Conventional Commits.
 
@@ -107,8 +109,7 @@ Un issue pasa a **Ready** (etiqueta `status:ready`) solo si:
 
 <!-- Agrega una línea cada vez que corrijas el mismo error dos veces. Si se puede, conviértela en regla de linter. -->
 
-- `float64` para dinero, precios calculados en el cliente, SQL concatenado
-- Código nuevo en el servidor NestJS heredado
+- Decimales de punto flotante para dinero, precios calculados en el cliente, SQL concatenado (`$queryRawUnsafe` con entrada del usuario)
 - `any` en TypeScript, `useEffect` para fetch, `fetch` a terceros durante el build
 - Credenciales, URLs de entorno o claves en el código
 

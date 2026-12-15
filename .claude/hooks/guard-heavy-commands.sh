@@ -16,14 +16,9 @@ block() {
   exit 2
 }
 
-# Go: go test ./... (suite completa) sin -run
-if [[ "$cmd" =~ go[[:space:]]+test ]] && [[ "$cmd" =~ \./\.\.\. ]] && [[ ! "$cmd" =~ -run([[:space:]]|=) ]]; then
-  block "go test ./... corre la suite completa. Indica el paquete y -run TestX; la suite completa la corre la CI."
-fi
-
-# Go: sin paralelismo agresivo
-if [[ "$cmd" =~ go[[:space:]]+test ]] && [[ "$cmd" =~ -p(=|[[:space:]]+)([0-9]+) ]] && (( BASH_REMATCH[2] > 1 )); then
-  block "go test -p mayor a 1."
+# Server (Jest): suite completa sin archivo .spec ni -t
+if [[ "$cmd" =~ (bun[[:space:]]+run[[:space:]]+test(:e2e|:cov)?|jest)([[:space:]]|$) ]] && [[ ! "$cmd" =~ \.(spec|e2e-spec)\.ts ]] && [[ ! "$cmd" =~ (-t|--testNamePattern)[[:space:]=] ]]; then
+  block "Jest sin archivo .spec ni -t corre la suite completa. Indica un archivo; la suite completa la corre la CI."
 fi
 
 # Client: vitest sin archivo concreto

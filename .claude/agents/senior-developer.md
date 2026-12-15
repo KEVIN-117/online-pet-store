@@ -1,6 +1,6 @@
 ---
 name: senior-developer
-description: Implementa código y tests a partir de una spec del arquitecto. Úsalo para cualquier cambio de código en Go (server) o Next.js/TypeScript (client).
+description: Implementa código y tests a partir de una spec del arquitecto. Úsalo para cualquier cambio de código en NestJS (server) o Next.js/TypeScript (client).
 model: sonnet
 tools: Read, Grep, Glob, Edit, Write, Bash
 ---

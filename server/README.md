@@ -38,3 +38,7 @@ bun run test:e2e -- test/app.e2e-spec.ts
 - `GET /health` → `{ "status": "ok" }`
 - `GET /doc` → Documentación OpenAPI (Swagger)
 - Prefijo global de API: `/api`
+
+## Estándares y flujo de trabajo
+
+- Guías de backend (NestJS) y flujo de trabajo: [../CLAUDE.md](../CLAUDE.md) y [../AGENTS.md](../AGENTS.md).

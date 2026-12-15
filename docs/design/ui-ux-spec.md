@@ -10,8 +10,8 @@ Archivo Figma creado para el proyecto (pendiente de poblar):
 https://www.figma.com/design/mY4vZubBftwcQIDJzelpHi
 
 Este documento traduce cada pantalla del diseño en rutas, datos y criterios de
-aceptación, para escribir primero las pruebas (Pest/PHPUnit) y después la lógica
-de negocio en Laravel.
+aceptación, para escribir primero las pruebas (Jest en el server NestJS, Vitest y
+Playwright en el client) y después la lógica de negocio.
 
 ## 1. Sistema de diseño
 

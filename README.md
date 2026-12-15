@@ -6,11 +6,11 @@
 
 | Área | Tecnología |
 | --- | --- |
-| **Server** | **NestJS** (TypeScript, migración `10 → 11 → 12` según [ADR-0002](docs/adr/0002-migracion-nestjs-12.md)), **Prisma**, **PostgreSQL**, **Bun** |
+| **Server** | [NestJS 12](https://docs.nestjs.com) (TypeScript 6, según [ADR-0002](docs/adr/0002-migracion-nestjs-12.md)), **Prisma 5**, **PostgreSQL**, **Bun** |
 | **Client** | **Next.js 16** (App Router), **React 19**, **Tailwind CSS 4**, **TypeScript** estricto, **Bun** |
 | **Infra & CI** | Docker / `docker-compose`, GitHub Actions (imágenes en `ghcr.io` / GitHub Packages), Vercel (preview del client) |
 
-> **Estado actual de `server/`:** corre sobre **NestJS 10 + Prisma 5** gestionado con **Bun**. El plan de migración incremental hacia **NestJS 12** (`10 → 11` en `SRV-001` y `11 → 12` en `SRV-013`) y la estructura objetivo de módulos (`products`, `cart`, `orders`, `users`) están documentados en [docs/adr/0002-migracion-nestjs-12.md](docs/adr/0002-migracion-nestjs-12.md).
+> **Estado actual de `server/`:** corre sobre **NestJS 12 + TypeScript 6 + Prisma 5** gestionado con **Bun** (migración incremental completada en `ARQ-006`, `SRV-001` y `SRV-013`). La decisión de arquitectura y la estructura objetivo de módulos (`products`, `cart`, `orders`, `users`) están documentadas en [docs/adr/0002-migracion-nestjs-12.md](docs/adr/0002-migracion-nestjs-12.md).
 
 ## Estructura del repositorio
 
@@ -65,7 +65,7 @@ Otros comandos útiles en `server/`:
 
 ```bash
 bun run lint
-bun run test
+bun run test -- src/app.controller.spec.ts
 bun run build
 ```
 

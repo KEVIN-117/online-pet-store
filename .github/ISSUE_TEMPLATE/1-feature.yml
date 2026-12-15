@@ -25,7 +25,7 @@ body:
       label: Componentes afectados
       multiple: true
       options:
-        - server (Go · Laravel Go)
+        - server (NestJS)
         - client (Next.js)
         - Base de datos / migraciones
         - Arquitectura / contratos de API

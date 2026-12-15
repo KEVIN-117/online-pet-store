@@ -38,7 +38,7 @@ Si es un bug o un hallazgo: cómo se reproduce y por qué importa.>
 - [ ] **Dado** <estado inicial>, **cuando** <acción>, **entonces** <resultado verificable>.
 - [ ] **Dado** un usuario sin el rol necesario, **cuando** llama a <endpoint/vista>, **entonces** responde 403 (y 401 sin sesión).
 - [ ] (Bug) Un test reproduce el bug: falla antes del arreglo y pasa después.
-- [ ] Tests nuevos que fallan antes y pasan después; `go test` / `go vet` (server) o lint / typecheck (client) en verde.
+- [ ] Tests nuevos que fallan antes y pasan después; lint / typecheck / tests (server y client) en verde.
 
 ## Preguntas abiertas
 - <solo si queda en `status:needs-refinement`>

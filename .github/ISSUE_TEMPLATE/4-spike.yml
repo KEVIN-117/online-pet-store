@@ -12,7 +12,7 @@ body:
     id: pregunta
     attributes:
       label: Pregunta
-      placeholder: "¿Conviene que el client use Inertia de Laravel Go o seguir con Next.js consumiendo una API REST?"
+      placeholder: "¿Conviene que el client se autentique contra el server con cookie de sesión o con JWT?"
     validations:
       required: true
 
