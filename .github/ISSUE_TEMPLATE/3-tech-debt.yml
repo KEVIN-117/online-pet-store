@@ -1,0 +1,70 @@
+name: "Deuda técnica"
+description: "Mejora interna sin cambio visible para el usuario: refactor, configuración, tests o CI."
+title: "PREFIJO-N: [deuda] "
+labels: ["type:tech-debt", "status:needs-refinement"]
+body:
+  - type: dropdown
+    id: componentes
+    attributes:
+      label: Componentes afectados
+      multiple: true
+      options:
+        - server (Go · Laravel Go)
+        - client (Next.js)
+        - Base de datos / migraciones
+        - Arquitectura / contratos de API
+        - Infraestructura / CI
+        - Diseño UI/UX
+        - Documentación
+    validations:
+      required: true
+
+  - type: textarea
+    id: problema
+    attributes:
+      label: Situación actual
+      description: "Qué hay hoy, con `archivo:línea` cuando se pueda."
+    validations:
+      required: true
+
+  - type: textarea
+    id: riesgo
+    attributes:
+      label: Por qué importa
+      description: "Qué riesgo o costo trae dejarlo como está."
+    validations:
+      required: true
+
+  - type: textarea
+    id: objetivo
+    attributes:
+      label: Estado objetivo
+      description: "Cómo debe quedar. Referencia el CLAUDE.md o un ADR si aplica."
+    validations:
+      required: true
+
+  - type: textarea
+    id: criterios
+    attributes:
+      label: Criterios de aceptación
+      value: |
+        - [ ] …
+        - [ ] El comportamiento visible no cambia: los tests existentes siguen pasando
+    validations:
+      required: true
+
+  - type: textarea
+    id: fuera_de_alcance
+    attributes:
+      label: Fuera de alcance
+
+  - type: dropdown
+    id: tamano
+    attributes:
+      label: Tamaño
+      options:
+        - "S: menos de medio día, pocos archivos"
+        - "M: hasta 2 días, un componente"
+        - "L: más grande, hay que dividirlo antes de pasar a Ready"
+    validations:
+      required: true
