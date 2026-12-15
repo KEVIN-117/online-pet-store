@@ -1,31 +1,57 @@
 import { ConflictException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
-import { PrismaService } from '../../app/core/prisma/prisma.service';
+import { CatalogProductRecord, ProductsDao } from './dao/products.dao';
 import { ProductsService } from './products.service';
+
+function makeProduct(
+  overrides: Partial<CatalogProductRecord> & { id: number },
+): CatalogProductRecord {
+  const id = overrides.id;
+  return {
+    id,
+    name: `Producto ${id}`,
+    slug: `producto-${id}`,
+    description: null,
+    rating: 400,
+    active: true,
+    brand: { id: 1, name: 'PetChoice', slug: 'petchoice' },
+    category: { id: 1, name: 'Alimento', slug: 'alimento', petTypeId: 1 },
+    petType: { id: 1, name: 'Perro', slug: 'perro', active: true },
+    variants: [
+      {
+        id: id * 10,
+        presentation: '3 kg',
+        sku: `SKU-${id}`,
+        price: 5000,
+        previousPrice: null,
+        stock: 10,
+      },
+    ],
+    images: [],
+    ...overrides,
+  };
+}
 
 describe('ProductsService', () => {
   let service: ProductsService;
   const createVariantMock = jest.fn();
+  const findActiveCatalogProductsMock = jest.fn();
 
   beforeEach(async () => {
     createVariantMock.mockReset();
+    findActiveCatalogProductsMock.mockReset();
 
-    const prismaMock = {
-      orm: {
-        public: {
-          ProductVariant: {
-            create: createVariantMock,
-          },
-        },
-      },
+    const daoMock = {
+      createVariant: createVariantMock,
+      findActiveCatalogProducts: findActiveCatalogProductsMock,
     };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         ProductsService,
         {
-          provide: PrismaService,
-          useValue: prismaMock,
+          provide: ProductsDao,
+          useValue: daoMock,
         },
       ],
     }).compile();
@@ -33,52 +59,215 @@ describe('ProductsService', () => {
     service = module.get<ProductsService>(ProductsService);
   });
 
-  it('calcula el porcentaje de descuento de una variante', () => {
-    expect(service.getVariantDiscountPercent(5490, 6490)).toBe(15);
-  });
-
-  it('crea una variante válida y retorna el porcentaje de descuento calculado', async () => {
-    createVariantMock.mockResolvedValueOnce({
-      id: 1,
-      productId: 10,
-      presentation: '3 kg',
-      sku: 'DOG-FOOD-3KG',
-      price: 5490,
-      previousPrice: 6490,
-      stock: 12,
+  describe('createVariant', () => {
+    it('calcula el porcentaje de descuento de una variante', () => {
+      expect(service.getVariantDiscountPercent(5490, 6490)).toBe(15);
     });
 
-    const result = await service.createVariant({
-      productId: 10,
-      presentation: '3 kg',
-      sku: 'DOG-FOOD-3KG',
-      price: 5490,
-      previousPrice: 6490,
-      stock: 12,
-    });
-
-    expect(createVariantMock).toHaveBeenCalledTimes(1);
-    expect(result.discountPercent).toBe(15);
-  });
-
-  it('rechaza guardar una segunda variante con SKU duplicado con ConflictException', async () => {
-    const pgUniqueError = Object.assign(
-      new Error(
-        'duplicate key value violates unique constraint "ProductVariant_sku_key"',
-      ),
-      { code: '23505' },
-    );
-    createVariantMock.mockRejectedValueOnce(pgUniqueError);
-
-    await expect(
-      service.createVariant({
+    it('crea una variante válida y retorna el porcentaje de descuento calculado', async () => {
+      createVariantMock.mockResolvedValueOnce({
+        id: 1,
         productId: 10,
         presentation: '3 kg',
         sku: 'DOG-FOOD-3KG',
         price: 5490,
         previousPrice: 6490,
-        stock: 5,
-      }),
-    ).rejects.toThrow(ConflictException);
+        stock: 12,
+      });
+
+      const result = await service.createVariant({
+        productId: 10,
+        presentation: '3 kg',
+        sku: 'DOG-FOOD-3KG',
+        price: 5490,
+        previousPrice: 6490,
+        stock: 12,
+      });
+
+      expect(createVariantMock).toHaveBeenCalledTimes(1);
+      expect(result.discountPercent).toBe(15);
+    });
+
+    it('rechaza guardar una segunda variante con SKU duplicado con ConflictException', async () => {
+      const pgUniqueError = Object.assign(
+        new Error(
+          'duplicate key value violates unique constraint "ProductVariant_sku_key"',
+        ),
+        { code: '23505' },
+      );
+      createVariantMock.mockRejectedValueOnce(pgUniqueError);
+
+      await expect(
+        service.createVariant({
+          productId: 10,
+          presentation: '3 kg',
+          sku: 'DOG-FOOD-3KG',
+          price: 5490,
+          previousPrice: 6490,
+          stock: 5,
+        }),
+      ).rejects.toThrow(ConflictException);
+    });
+  });
+
+  describe('listCatalog', () => {
+    it('devuelve solo productos activos y combina filtros pet_type + category + q + precio + stock + oferta', async () => {
+      findActiveCatalogProductsMock.mockResolvedValueOnce([
+        makeProduct({
+          id: 1,
+          name: 'Croquetas Premium',
+          brand: { id: 1, name: 'RoyalPet', slug: 'royalpet' },
+          petType: { id: 1, name: 'Perro', slug: 'perro', active: true },
+          category: { id: 1, name: 'Alimento', slug: 'alimento', petTypeId: 1 },
+          variants: [
+            {
+              id: 11,
+              presentation: '3 kg',
+              sku: 'P1',
+              price: 5490,
+              previousPrice: 6490,
+              stock: 8,
+            },
+          ],
+        }),
+        makeProduct({
+          id: 2,
+          name: 'Inactivo Perro',
+          active: false,
+        }),
+        makeProduct({
+          id: 3,
+          name: 'Arena Gato',
+          petType: { id: 2, name: 'Gato', slug: 'gato', active: true },
+          category: { id: 2, name: 'Higiene', slug: 'higiene', petTypeId: 2 },
+        }),
+        makeProduct({
+          id: 4,
+          name: 'Collar Perro',
+          petType: { id: 1, name: 'Perro', slug: 'perro', active: true },
+          category: {
+            id: 3,
+            name: 'Accesorios',
+            slug: 'accesorios',
+            petTypeId: 1,
+          },
+        }),
+      ]);
+
+      const result = await service.listCatalog({
+        pet_type: 'perro',
+        category: 'alimento',
+        precio_min: 4000,
+        precio_max: 6000,
+        in_stock: true,
+        on_sale: true,
+        q: 'royal',
+        sort: 'relevance',
+        page: 1,
+        limit: 12,
+      });
+
+      expect(result.data).toHaveLength(1);
+      expect(result.data[0].id).toBe(1);
+      expect(result.data[0].discountPercent).toBe(15);
+      expect(result.meta).toEqual({
+        page: 1,
+        limit: 12,
+        total: 1,
+        totalPages: 1,
+      });
+    });
+
+    it('ordena por price_asc, price_desc y rating_desc', async () => {
+      const fixture = [
+        makeProduct({
+          id: 1,
+          rating: 420,
+          variants: [
+            {
+              id: 11,
+              presentation: '1 kg',
+              sku: 'S1',
+              price: 7000,
+              previousPrice: null,
+              stock: 5,
+            },
+          ],
+        }),
+        makeProduct({
+          id: 2,
+          rating: 490,
+          variants: [
+            {
+              id: 21,
+              presentation: '1 kg',
+              sku: 'S2',
+              price: 3000,
+              previousPrice: null,
+              stock: 5,
+            },
+          ],
+        }),
+        makeProduct({
+          id: 3,
+          rating: 450,
+          variants: [
+            {
+              id: 31,
+              presentation: '1 kg',
+              sku: 'S3',
+              price: 9000,
+              previousPrice: null,
+              stock: 5,
+            },
+          ],
+        }),
+      ];
+
+      findActiveCatalogProductsMock.mockResolvedValue(fixture);
+
+      const asc = await service.listCatalog({
+        sort: 'price_asc',
+        page: 1,
+        limit: 12,
+      });
+      expect(asc.data.map((p) => p.id)).toEqual([2, 1, 3]);
+
+      const desc = await service.listCatalog({
+        sort: 'price_desc',
+        page: 1,
+        limit: 12,
+      });
+      expect(desc.data.map((p) => p.id)).toEqual([3, 1, 2]);
+
+      const rating = await service.listCatalog({
+        sort: 'rating_desc',
+        page: 1,
+        limit: 12,
+      });
+      expect(rating.data.map((p) => p.id)).toEqual([2, 3, 1]);
+    });
+
+    it('pagina 30 productos activos en página 3 devolviendo 6 productos y total 30', async () => {
+      const thirtyProducts = Array.from({ length: 30 }, (_, idx) =>
+        makeProduct({ id: idx + 1 }),
+      );
+      findActiveCatalogProductsMock.mockResolvedValueOnce(thirtyProducts);
+
+      const page3 = await service.listCatalog({
+        sort: 'relevance',
+        page: 3,
+        limit: 12,
+      });
+
+      expect(page3.data).toHaveLength(6);
+      expect(page3.data.map((p) => p.id)).toEqual([25, 26, 27, 28, 29, 30]);
+      expect(page3.meta).toEqual({
+        page: 3,
+        limit: 12,
+        total: 30,
+        totalPages: 3,
+      });
+    });
   });
 });

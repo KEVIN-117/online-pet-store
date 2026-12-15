@@ -1,7 +1,7 @@
 import { ConflictException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
-import { PrismaModule } from '../src/app/core/prisma/prisma.module';
-import { PrismaService } from '../src/app/core/prisma/prisma.service';
+import { PrismaModule } from '../src/core/prisma/prisma.module';
+import { PrismaService } from '../src/core/prisma/prisma.service';
 import { ProductsModule } from '../src/modules/products/products.module';
 import { ProductsService } from '../src/modules/products/products.service';
 
