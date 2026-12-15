@@ -24,7 +24,7 @@
 | Criterio | Tipo | Archivo::caso | Comando |
 |---|---|---|---|
 | C1 | unitario / feature | `server/.../cart_test.go::TestX` | `go test ./internal/cart -run TestX` |
-| C2 | componente | `client/src/....test.tsx` | `yarn vitest run <archivo>` |
+| C2 | componente | `client/src/....test.tsx` | `bunx vitest run <archivo>` |
 
 ## Verificación (project-explorer)
 1. <comando puntual 1>

@@ -7,7 +7,7 @@ Lee este archivo completo antes de escribir o revisar código. Si algo aquí con
 | Área | Tecnología |
 | --- | --- |
 | Server | Go 1.27+, [Laravel Go](https://laravel.com/go) (router sobre `net/http`, modelos como structs, migraciones, auth, queues), PostgreSQL |
-| Client | Next.js 15 (App Router), React 19, Tailwind, TypeScript estricto, `yarn` |
+| Client | Next.js 16 (App Router), React 19, Tailwind, TypeScript estricto, `bun` |
 | Infra | Docker / docker-compose, GitHub Actions (imágenes en GHCR), Vercel (preview del client) |
 
 > **Estado actual:** `server/` todavía contiene el prototipo en NestJS. La migración a Laravel Go está planificada en el milestone **Server** (issues `SRV-*`). Hasta que termine, no agregues código nuevo al servidor NestJS.
@@ -43,11 +43,11 @@ go build -o app .
 ### Client (desde `client/`)
 
 ```bash
-yarn dev
-yarn lint
-yarn tsc --noEmit
-yarn vitest run src/modules/<modulo>/<archivo>.test.tsx
-yarn build                                     # solo antes de abrir PR
+bun run dev
+bun run lint
+bunx tsc --noEmit
+bunx vitest run src/modules/<modulo>/<archivo>.test.tsx
+bun run build                                 # solo antes de abrir PR
 ```
 
 ### CI

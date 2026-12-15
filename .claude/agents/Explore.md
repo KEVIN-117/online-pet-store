@@ -20,7 +20,7 @@ Look for the first real error, not the cascade after it. Quote the exact failing
 ## Local tests
 
 - Server (Go, desde `server/`): `go test ./<paquete> -run TestX`, `go vet ./<paquete>`. Nunca `go test ./...` en local.
-- Client (Next.js, desde `client/`): `yarn vitest run <archivo>`, `yarn lint`, `yarn tsc --noEmit`.
+- Client (Next.js, desde `client/`): `bunx vitest run <archivo>`, `bun run lint`, `bunx tsc --noEmit`.
 - Use timeouts for long commands, and say when something could not run locally (for example, it needs secrets, Docker or a database).
 
 ## Report

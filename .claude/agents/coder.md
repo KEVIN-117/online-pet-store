@@ -11,11 +11,11 @@ You implement code changes in this repository (`online-pet-store`). You receive 
 
 - Read the files you will touch before editing, and keep the existing style, comments and naming.
 - Make the smallest change that fixes the problem. Do not refactor unrelated code.
-- Inside `client/` use `yarn` (the lockfile is `yarn.lock`); do not mix in npm or pnpm lockfiles.
+- Inside `client/` use `bun` / `bunx` (the lockfile is `bun.lock`); do not add npm, yarn or pnpm lockfiles.
 - In `server/` keep `gofmt` formatting and run `go vet` on the packages you touched.
 - For GitHub Actions changes, validate YAML with
   `python -c "import yaml,glob;[yaml.safe_load(open(f,encoding='utf-8')) for f in glob.glob('.github/**/*.yml',recursive=True)]"`.
-- Run the closest local check for what you changed (`go test ./<pkg> -run TestX`, `yarn vitest run <file>`, etc.) and report the exact command and result.
+- Run the closest local check for what you changed (`go test ./<pkg> -run TestX`, `bunx vitest run <file>`, etc.) and report the exact command and result.
 
 ## Git
 

@@ -39,9 +39,9 @@ $out"
     [[ -d "$root/node_modules" ]] || exit 0
     cd "$root"
     if ls .prettierrc* prettier.config.* >/dev/null 2>&1; then
-      npx --no-install prettier --write --log-level warn "$file" >/dev/null 2>&1 || true
+      bunx --no-install prettier --write --log-level warn "$file" >/dev/null 2>&1 || true
     fi
-    out="$(npx --no-install eslint --fix --max-warnings=0 "$file" 2>&1)" \
+    out="$(bunx --no-install eslint --fix --max-warnings=0 "$file" 2>&1)" \
       || fail "ESLint encontró problemas en $file:
 $out"
     ;;
