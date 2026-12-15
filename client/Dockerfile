@@ -1,21 +1,22 @@
 # Define base stage
-FROM node:20.18.0-alpine as base
+FROM oven/bun:1-alpine AS base
 WORKDIR /app
-COPY package.json yarn.lock ./
-RUN yarn install --frozen-lockfile
+COPY package.json bun.lock ./
+RUN bun install --frozen-lockfile
 COPY . .
 
 # Define build stage
-FROM base as build
-RUN yarn build
+FROM base AS build
+RUN bun run build
 
 # Define production stage
-FROM node:20.18.0-alpine as prod
+FROM oven/bun:1-alpine AS prod
 WORKDIR /app
-COPY --from=base /app/package.json ./ 
-COPY --from=base /app/yarn.lock ./ 
-COPY --from=build /app/.next ./
-RUN yarn install --frozen-lockfile --production
+COPY --from=base /app/package.json ./
+COPY --from=base /app/bun.lock ./
+COPY --from=build /app/.next ./.next
+COPY --from=build /app/public ./public
+RUN bun install --frozen-lockfile --production
 
 EXPOSE 3000
-CMD ["yarn", "start"]
+CMD ["bun", "run", "start"]
