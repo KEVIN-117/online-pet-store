@@ -1,98 +1,74 @@
-# Pets Application Store
+# PetShop — Online Pet Store
 
-![architecture image](pets-architecture.png)
+![Architecture](pets-architecture.png)
 
-## Client
+## Stack
 
-- File system 
-```
-/client
-├── components                # reusable ui components
-├── modules                   # functional modules of the app oriented to screaming architecture
-│   ├── products              # product module
-│   │   ├── components        # module specific components
-│   │   ├── pages             # module specific pages
-│   │   ├── actions           # server actions to perform server actions
-│   │   ├── hooks             # module specific hooks
-│   │   └── utils             # module specific utilities
-│   │
-│   ├── orders                # orders module
-│   │   ├── components
-│   │   ├── pages
-│   │   ├── hooks
-│   │   ├── services
-│   │   └── utils
-│   │
-│   └── users                 # users module
-│       ├── components
-│       ├── pages
-│       ├── hooks
-│       ├── services
-│       └── utils
-│
-├── src
-│   ├── api                   # Axios store configuration
-│   ├── assets                # static files
-│   ├── config                # Application configuration
-│   └── app                   # root directory of th application
-│
-├── public                    # public static files
-├── styles                    # global styles files
-└── utils                     # helpers and general utilities
+| Área | Tecnología |
+| --- | --- |
+| **Server** | **Go 1.27+**, [Laravel Go](https://laravel.com/go) (router sobre `net/http`, modelos como structs, migraciones, auth, queues), **PostgreSQL** |
+| **Client** | **Next.js 16** (App Router), **React 19**, **Tailwind CSS 4**, **TypeScript** estricto, **Bun** |
+| **Infra & CI** | Docker / `docker-compose`, GitHub Actions (imágenes en `ghcr.io` / GitHub Packages), Vercel (preview del client) |
+
+> **Estado actual de `server/`:** todavía contiene el prototipo heredado en NestJS (ahora gestionado con Bun). La migración a **Laravel Go** está planificada en el milestone **Server** (issues `SRV-*`). No se agrega código nuevo al servidor NestJS.
+
+## Estructura del repositorio
+
+```text
+online-pet-store/
+├── client/                  # Tienda en Next.js 16 + React 19 (Bun)
+│   └── src/
+│       ├── app/             # App Router (Server Components por defecto)
+│       ├── modules/         # Módulos de dominio (products, orders, users)
+│       ├── components/      # Componentes reutilizables de UI
+│       └── lib/             # Utilidades compartidas
+├── server/                  # API backend (migración planificada a Laravel Go)
+├── docs/
+│   ├── design/              # Prototipo HTML, tokens.json y ui-ux-spec.md
+│   └── specs/               # Especificaciones por issue (<ID>.md)
+├── .github/                 # Workflows de CI (Docker GHCR, PR title) y plantillas
+├── .claude/                 # Configuración, agentes, hooks y skills para Claude Code
+├── .agents/                 # Configuración, hooks y skills para Antigravity / Gemini
+├── CLAUDE.md                # Guía principal del proyecto para agentes
+└── AGENTS.md                # Punto de entrada para Antigravity / Gemini (reutiliza CLAUDE.md)
 ```
 
-## Server
+## Inicio rápido
 
-- File system 
+### Client (`client/`)
+
+```bash
+cd client
+bun install
+bun run dev
 ```
-/backend
-├── app
-│   ├── Core                  # 
-│   │   ├── Contracts         # 
-│   │   ├── Exceptions        # 
-│   │   ├── Providers         # 
-│   │   └── Events            # 
-│   │
-│   ├── Modules               # functional modules
-│   │   ├── Products          # product modules
-│   │   │   ├── Controllers   # specific controller of the module
-│   │   │   ├── Models        # specific models
-│   │   │   ├── Repositories  # data access repository
-│   │   │   ├── Events        # module events
-│   │   │   └── Listeners     # events listener
-│   │   │
-│   │   ├── Orders            # orders module
-│   │   │   ├── Controllers
-│   │   │   ├── Models
-│   │   │   ├── Services
-│   │   │   ├── Repositories
-│   │   │   ├── Events
-│   │   │   └── Listeners
-│   │   │
-│   │   └── Users             # users module
-│   │       ├── Controllers
-│   │       ├── Models
-│   │       ├── Services
-│   │       ├── Repositories
-│   │       ├── Events
-│   │       └── Listeners
-│
-├── bootstrap                 # Bootstrap for start application
-├── config                    # general configurations
-├── database                  # migrations, factories and seeders
-├── routes                    # routes definition
-│   ├── api.php               # api routes
-│   └── web.php               # web routes
-├── storage                   # logs and cache storage
-└── tests                     # functional and unary test
+
+Otros comandos útiles en `client/`:
+
+```bash
+bun run lint
+bunx tsc --noEmit
+bun run build
 ```
-## This project uses
 
-- Backend: Laravel (PHP) with DDD Modular Architecture.
-- Frontend: React with Next.js.
-- Messaging/Events: Laravel Echo and Pusher for real-time updates.
-- Images/Media: Cloudinary for image storage.
-- Data Base: PostgreSQL.
-- Cache: Redis for cache.
-- Authentication: Laravel Passport or Sanctum for API authentication.
+### Server (`server/`)
 
+> Mientras siga activo el prototipo heredado en NestJS:
+```bash
+cd server
+bun install
+bun run start:dev
+```
+
+> Una vez migrado a Laravel Go (`SRV-*`):
+```bash
+cd server
+laravel dev
+laravel migrate
+```
+
+## Documentación y flujo de agentes
+
+- **Guías y estándares:** [CLAUDE.md](CLAUDE.md) y [AGENTS.md](AGENTS.md).
+- **Diseño y criterios UI/UX:** [docs/design/ui-ux-spec.md](docs/design/ui-ux-spec.md), [docs/design/tokens.json](docs/design/tokens.json) y [docs/design/prototype/](docs/design/prototype/).
+- **Specs por issue:** [docs/spec-template.md](docs/spec-template.md).

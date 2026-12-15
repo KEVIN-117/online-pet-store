@@ -1,0 +1,44 @@
+{
+  "guard-heavy-and-dangerous-commands": {
+    "PreToolUse": [
+      {
+        "matcher": "run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "./hooks/guard-heavy-commands.sh",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  },
+  "guard-env-files": {
+    "PreToolUse": [
+      {
+        "matcher": "read_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "./hooks/guard-env-files.sh",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  },
+  "format-and-lint": {
+    "PostToolUse": [
+      {
+        "matcher": "edit_file|write_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "./hooks/format-and-lint.sh",
+            "timeout": 120
+          }
+        ]
+      }
+    ]
+  }
+}
