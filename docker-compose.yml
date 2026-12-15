@@ -2,17 +2,17 @@ version: "7.0"
 
 services:
   db:
-    image: postgres
+    image: postgres:17-alpine
     ports:
       - "5432:5432"
     environment:
       - POSTGRES_USER=postgres
       - POSTGRES_PASSWORD=postgres
-      - POSTGRES_DB=server
+      - POSTGRES_DB=pet_store
     volumes:
       - ./data/db:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD", "pg_isready", "-U", "postgres"]
+      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "pet_store"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -36,8 +36,8 @@ services:
       - db
       - cache
     environment:
-      - TOKEN_SECRET=KuJcCQ0is27L/z926N9bzAdoKtkMBhkHxvR84wPBW8Q=
-      - DATABASE_URL=postgresql://postgres:postgres@db:5432/server?schema=public
+      - TOKEN_SECRET=${TOKEN_SECRET:-dev-only-change-me}
+      - DATABASE_URL=postgresql://postgres:postgres@db:5432/pet_store?schema=public
       - PORT=3001
       - NODE_ENV=production
     develop:
