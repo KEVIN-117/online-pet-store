@@ -1,0 +1,56 @@
+name: "Investigación (spike)"
+description: "Una pregunta técnica que hay que responder antes de poder estimar o diseñar."
+title: "PREFIJO-N: [spike] "
+labels: ["type:spike"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Un spike **responde una pregunta**; no entrega funcionalidad. Si al terminar el tiempo no hay respuesta, se cierra igual con lo que se aprendió.
+
+  - type: textarea
+    id: pregunta
+    attributes:
+      label: Pregunta
+      placeholder: "¿Conviene que el client use Inertia de Laravel Go o seguir con Next.js consumiendo una API REST?"
+    validations:
+      required: true
+
+  - type: textarea
+    id: motivo
+    attributes:
+      label: Qué decisión desbloquea
+    validations:
+      required: true
+
+  - type: dropdown
+    id: timebox
+    attributes:
+      label: Tiempo máximo
+      options:
+        - 2 horas
+        - Medio día
+        - 1 día
+    validations:
+      required: true
+
+  - type: dropdown
+    id: entregable
+    attributes:
+      label: Entregable
+      options:
+        - "ADR en docs/adr/"
+        - Comentario de cierre en este issue
+        - Prototipo descartable + comentario
+    validations:
+      required: true
+
+  - type: textarea
+    id: criterios
+    attributes:
+      label: Criterios de cierre
+      value: |
+        - [ ] La pregunta tiene respuesta (sí / no / depende de …), con evidencia
+        - [ ] Se crearon los issues que salen de la respuesta, o se decidió no crearlos
+    validations:
+      required: true

@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PetShop · Carrito</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#FFFBF5}
+*{box-sizing:border-box}
+a{color:#0F766E}a:hover{color:#115E59}
+button,input,select{font-family:inherit}
+</style>
+</head>
+<body>
+<div style="min-height:100vh; background:#FFFBF5; color:#1C1917; font-family:'Plus Jakarta Sans', system-ui, sans-serif; font-size:16px; line-height:1.5">
+<header style="background:#FFFFFF; border-bottom:1px solid #E7E1D8">
+<div style="background:#0F766E; color:#FFFFFF; font-size:13px; text-align:center; padding:8px 16px">Envío gratis en pedidos desde [MONTO MÍNIMO] · Entrega en 24–48 h</div>
+<div style="max-width:1240px; margin:0 auto; padding:16px 24px; display:flex; flex-wrap:wrap; align-items:center; gap:24px">
+<a href="index.html" style="display:flex; align-items:center; gap:10px; text-decoration:none; color:#1C1917">
+<span style="width:40px; height:40px; border-radius:12px; background:#0F766E; color:#FFFFFF; display:flex; align-items:center; justify-content:center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5.5" cy="10" r="2"/><circle cx="9" cy="5.5" r="2"/><circle cx="15" cy="5.5" r="2"/><circle cx="18.5" cy="10" r="2"/><path d="M12 11c-3 0-6 4.5-6 7a2.5 2.5 0 0 0 3 2.4c1-.3 2-.6 3-.6s2 .3 3 .6a2.5 2.5 0 0 0 3-2.4c0-2.5-3-7-6-7z"/></svg></span>
+<span style="font-size:22px; font-weight:800; letter-spacing:-0.02em">PetShop</span></a>
+<form role="search" style="flex:1 1 320px; display:flex; align-items:center; gap:8px; background:#FFFBF5; border:1px solid #E7E1D8; border-radius:999px; padding:0 8px 0 18px; height:48px">
+<label for="q" style="position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0)">Buscar productos</label>
+<span style="color:#57534E; display:flex"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span>
+<input id="q" type="search" placeholder="Buscar alimento, juguetes, accesorios…" style="flex:1; border:0; background:transparent; font-size:15px; color:#1C1917; outline:none; min-width:0">
+<button type="submit" style="height:36px; padding:0 18px; border:0; border-radius:999px; background:#0F766E; color:#FFFFFF; font-weight:600; font-size:14px; cursor:pointer">Buscar</button>
+</form>
+<nav aria-label="Cuenta" style="display:flex; align-items:center; gap:8px">
+<a href="login.html" style="display:flex; align-items:center; gap:8px; color:#1C1917; text-decoration:none; font-weight:600; font-size:15px; padding:10px 12px; border-radius:12px; min-height:44px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Ingresar</a>
+<a href="index.html" aria-label="Favoritos" style="display:flex; align-items:center; justify-content:center; width:44px; height:44px; border-radius:12px; color:#1C1917"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7-4.4-9.2-8.6A5.2 5.2 0 0 1 12 6.3a5.2 5.2 0 0 1 9.2 5.1C19 15.6 12 20 12 20z"/></svg></a>
+<a href="carrito.html" aria-label="Carrito, 3 productos" style="position:relative; display:flex; align-items:center; justify-content:center; width:44px; height:44px; border-radius:12px; color:#1C1917"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6"/></svg><span style="position:absolute; top:2px; right:0; min-width:20px; height:20px; border-radius:999px; background:#C2410C; color:#FFFFFF; font-size:12px; font-weight:700; display:flex; align-items:center; justify-content:center; padding:0 5px">3</span></a>
+</nav>
+</div>
+<nav aria-label="Categorías" style="max-width:1240px; margin:0 auto; padding:0 24px 8px; display:flex; flex-wrap:wrap; gap:28px"><a href="catalogo.html" style="color:#1C1917; text-decoration:none; font-weight:500; font-size:15px; padding:10px 0">Perros</a><a href="catalogo.html" style="color:#1C1917; text-decoration:none; font-weight:500; font-size:15px; padding:10px 0">Gatos</a><a href="catalogo.html" style="color:#1C1917; text-decoration:none; font-weight:500; font-size:15px; padding:10px 0">Aves</a><a href="catalogo.html" style="color:#1C1917; text-decoration:none; font-weight:500; font-size:15px; padding:10px 0">Peces</a><a href="catalogo.html" style="color:#1C1917; text-decoration:none; font-weight:500; font-size:15px; padding:10px 0">Roedores</a><a href="catalogo.html" style="color:#C2410C; text-decoration:none; font-weight:500; font-size:15px; padding:10px 0">Ofertas</a></nav>
+</header>
+<main style="max-width:1240px; margin:0 auto; padding:32px 24px 0">
+<h1 style="margin:0 0 8px; font-size:36px; letter-spacing:-0.02em">Tu carrito</h1>
+<p style="margin:0 0 24px; color:#57534E">4 productos · <a href="catalogo.html">Seguir comprando</a></p>
+<div style="display:flex; flex-wrap:wrap; gap:32px; align-items:flex-start">
+<section aria-label="Productos en el carrito" style="flex:999 1 560px; min-width:0">
+<div style="display:flex; align-items:center; gap:12px; background:#CCFBF1; color:#115E59; border-radius:16px; padding:14px 18px; font-weight:600; font-size:15px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h11v10H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></svg>¡Tu pedido tiene envío gratis!</div>
+<ul style="list-style:none; margin:0; padding:0"><li style="display:flex; flex-wrap:wrap; gap:20px; align-items:center; padding:20px 0; border-bottom:1px solid #E7E1D8">
+<div data-picture-slot style="width:104px; height:104px; border-radius:16px; background:#F5EEE4; display:flex; align-items:center; justify-content:center; color:#57534E; font-size:12px">Foto</div>
+<div style="flex:1 1 220px; display:flex; flex-direction:column; gap:4px"><a href="producto.html" style="color:#1C1917; text-decoration:none; font-weight:700; font-size:16px">Alimento seco para perro adulto 15 kg</a><span style="color:#57534E; font-size:14px">Presentación: 15 kg</span><span style="color:#115E59; font-size:13px; font-weight:600">En stock</span></div>
+<div style="display:flex; align-items:center; border:1px solid #E7E1D8; border-radius:14px; background:#FFFFFF; height:48px">
+<button aria-label="Quitar uno" style="width:44px; height:46px; border:0; background:none; display:flex; align-items:center; justify-content:center; color:#1C1917"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/></svg></button><span style="min-width:28px; text-align:center; font-weight:700">1</span><button aria-label="Agregar uno" style="width:44px; height:46px; border:0; background:none; display:flex; align-items:center; justify-content:center; color:#1C1917"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
+<span style="min-width:96px; text-align:right; font-weight:800; font-size:18px">$ 54.90</span>
+<button aria-label="Eliminar Alimento seco para perro adulto 15 kg" style="width:44px; height:44px; border:0; background:none; color:#57534E; display:flex; align-items:center; justify-content:center; cursor:pointer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>
+</li><li style="display:flex; flex-wrap:wrap; gap:20px; align-items:center; padding:20px 0; border-bottom:1px solid #E7E1D8">
+<div data-picture-slot style="width:104px; height:104px; border-radius:16px; background:#E0F2F1; display:flex; align-items:center; justify-content:center; color:#57534E; font-size:12px">Foto</div>
+<div style="flex:1 1 220px; display:flex; flex-direction:column; gap:4px"><a href="producto.html" style="color:#1C1917; text-decoration:none; font-weight:700; font-size:16px">Arena aglomerante para gato 10 L</a><span style="color:#57534E; font-size:14px">Aroma: lavanda</span><span style="color:#115E59; font-size:13px; font-weight:600">En stock</span></div>
+<div style="display:flex; align-items:center; border:1px solid #E7E1D8; border-radius:14px; background:#FFFFFF; height:48px">
+<button aria-label="Quitar uno" style="width:44px; height:46px; border:0; background:none; display:flex; align-items:center; justify-content:center; color:#1C1917"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/></svg></button><span style="min-width:28px; text-align:center; font-weight:700">2</span><button aria-label="Agregar uno" style="width:44px; height:46px; border:0; background:none; display:flex; align-items:center; justify-content:center; color:#1C1917"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
+<span style="min-width:96px; text-align:right; font-weight:800; font-size:18px">$ 18.50</span>
+<button aria-label="Eliminar Arena aglomerante para gato 10 L" style="width:44px; height:44px; border:0; background:none; color:#57534E; display:flex; align-items:center; justify-content:center; cursor:pointer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>
+</li><li style="display:flex; flex-wrap:wrap; gap:20px; align-items:center; padding:20px 0; border-bottom:1px solid #E7E1D8">
+<div data-picture-slot style="width:104px; height:104px; border-radius:16px; background:#FFEDD5; display:flex; align-items:center; justify-content:center; color:#57534E; font-size:12px">Foto</div>
+<div style="flex:1 1 220px; display:flex; flex-direction:column; gap:4px"><a href="producto.html" style="color:#1C1917; text-decoration:none; font-weight:700; font-size:16px">Juguete mordedor de caucho natural</a><span style="color:#57534E; font-size:14px">Talla: M</span><span style="color:#115E59; font-size:13px; font-weight:600">En stock</span></div>
+<div style="display:flex; align-items:center; border:1px solid #E7E1D8; border-radius:14px; background:#FFFFFF; height:48px">
+<button aria-label="Quitar uno" style="width:44px; height:46px; border:0; background:none; display:flex; align-items:center; justify-content:center; color:#1C1917"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/></svg></button><span style="min-width:28px; text-align:center; font-weight:700">1</span><button aria-label="Agregar uno" style="width:44px; height:46px; border:0; background:none; display:flex; align-items:center; justify-content:center; color:#1C1917"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
+<span style="min-width:96px; text-align:right; font-weight:800; font-size:18px">$ 12.90</span>
+<button aria-label="Eliminar Juguete mordedor de caucho natural" style="width:44px; height:44px; border:0; background:none; color:#57534E; display:flex; align-items:center; justify-content:center; cursor:pointer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>
+</li></ul>
+</section>
+<aside aria-label="Resumen del pedido" style="flex:1 1 320px; max-width:400px; background:#FFFFFF; border:1px solid #E7E1D8; border-radius:24px; padding:24px; display:flex; flex-direction:column; gap:16px">
+<h2 style="margin:0; font-size:20px">Resumen del pedido</h2>
+<form style="display:flex; flex-direction:column; gap:6px">
+<label for="cup" style="font-size:14px; font-weight:600">Cupón de descuento</label>
+<div style="display:flex; gap:8px"><input id="cup" value="BIENVENIDO10" style="flex:1; min-width:0; height:48px; border:1px solid #0F766E; border-radius:14px; padding:0 14px; font-size:15px"><button type="submit" style="height:48px; padding:0 18px; border:1px solid #1C1917; border-radius:14px; background:#FFFFFF; font-weight:700; cursor:pointer">Aplicar</button></div>
+<span style="font-size:13px; color:#115E59; display:flex; gap:6px; align-items:center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>Cupón aplicado: −$ 10.00</span>
+</form>
+<dl style="margin:0; display:flex; flex-direction:column; gap:10px; font-size:15px">
+<div style="display:flex; justify-content:space-between"><dt style="color:#57534E">Subtotal (4 productos)</dt><dd style="margin:0; font-weight:600">$ 104.80</dd></div>
+<div style="display:flex; justify-content:space-between"><dt style="color:#57534E">Descuento</dt><dd style="margin:0; font-weight:600; color:#C2410C">− $ 10.00</dd></div>
+<div style="display:flex; justify-content:space-between"><dt style="color:#57534E">Envío</dt><dd style="margin:0; font-weight:600; color:#115E59">Gratis</dd></div>
+<div style="display:flex; justify-content:space-between; border-top:1px solid #E7E1D8; padding-top:12px; font-size:18px"><dt style="font-weight:700">Total</dt><dd style="margin:0; font-weight:800">$ 94.80</dd></div>
+</dl>
+<a href="checkout.html" style="height:56px; border-radius:16px; background:#0F766E; color:#FFFFFF; text-decoration:none; font-weight:700; font-size:16px; display:flex; align-items:center; justify-content:center; gap:10px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Ir a pagar</a>
+<p style="margin:0; font-size:13px; color:#57534E; text-align:center">Pago 100% seguro · Devolución gratis 30 días</p>
+</aside>
+</div>
+<section aria-label="Carrito vacío (estado alternativo)" style="margin-top:56px; border:2px dashed #E7E1D8; border-radius:24px; padding:48px 24px; display:flex; flex-direction:column; align-items:center; gap:12px; text-align:center">
+<span style="width:72px; height:72px; border-radius:999px; background:#F5EEE4; color:#0F766E; display:flex; align-items:center; justify-content:center"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6"/></svg></span>
+<h2 style="margin:0; font-size:22px">Estado vacío: tu carrito está vacío</h2>
+<p style="margin:0; color:#57534E">Descubre alimento, juguetes y accesorios para tu mascota.</p>
+<a href="catalogo.html" style="height:48px; padding:0 24px; border-radius:14px; background:#0F766E; color:#FFFFFF; text-decoration:none; font-weight:700; display:flex; align-items:center">Explorar productos</a>
+</section>
+</main>
+<footer style="background:#1C1917; color:#D6D3D1; margin-top:72px">
+<div style="max-width:1240px; margin:0 auto; padding:56px 24px 32px; display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:32px">
+<div><div style="display:flex; align-items:center; gap:10px; color:#FFFFFF; font-weight:800; font-size:20px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5.5" cy="10" r="2"/><circle cx="9" cy="5.5" r="2"/><circle cx="15" cy="5.5" r="2"/><circle cx="18.5" cy="10" r="2"/><path d="M12 11c-3 0-6 4.5-6 7a2.5 2.5 0 0 0 3 2.4c1-.3 2-.6 3-.6s2 .3 3 .6a2.5 2.5 0 0 0 3-2.4c0-2.5-3-7-6-7z"/></svg>PetShop</div><p style="margin:12px 0 0; font-size:14px; max-width:260px">Todo lo que tu mascota necesita, con entrega a domicilio.</p></div>
+<div><h3 style="margin:0 0 12px; font-size:15px; color:#FFFFFF">Tienda</h3><ul style="list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:8px"><li><a href="index.html" style="color:#D6D3D1; text-decoration:none; font-size:14px">Perros</a></li><li><a href="index.html" style="color:#D6D3D1; text-decoration:none; font-size:14px">Gatos</a></li><li><a href="index.html" style="color:#D6D3D1; text-decoration:none; font-size:14px">Aves y peces</a></li><li><a href="index.html" style="color:#D6D3D1; text-decoration:none; font-size:14px">Ofertas</a></li></ul></div><div><h3 style="margin:0 0 12px; font-size:15px; color:#FFFFFF">Ayuda</h3><ul style="list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:8px"><li><a href="index.html" style="color:#D6D3D1; text-decoration:none; font-size:14px">Envíos</a></li><li><a href="index.html" style="color:#D6D3D1; text-decoration:none; font-size:14px">Devoluciones</a></li><li><a href="index.html" style="color:#D6D3D1; text-decoration:none; font-size:14px">Preguntas frecuentes</a></li><li><a href="index.html" style="color:#D6D3D1; text-decoration:none; font-size:14px">Contacto</a></li></ul></div><div><h3 style="margin:0 0 12px; font-size:15px; color:#FFFFFF">Cuenta</h3><ul style="list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:8px"><li><a href="index.html" style="color:#D6D3D1; text-decoration:none; font-size:14px">Mis pedidos</a></li><li><a href="index.html" style="color:#D6D3D1; text-decoration:none; font-size:14px">Favoritos</a></li><li><a href="index.html" style="color:#D6D3D1; text-decoration:none; font-size:14px">Mis datos</a></li></ul></div>
+</div>
+<div style="max-width:1240px; margin:0 auto; padding:16px 24px 32px; border-top:1px solid #44403C; font-size:13px">© 2026 PetShop · Términos · Privacidad</div>
+</footer>
+</div>
+
+</body>
+</html>

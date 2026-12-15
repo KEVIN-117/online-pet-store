@@ -1,0 +1,46 @@
+name: PR title
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+permissions:
+  contents: read
+
+# Runs are not cancelled: each one validates the title of its own event, so the newest event always
+# finishes last and the visible result is the one of the current title.
+concurrency:
+  group: pr-title-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  pr-title:
+    name: PR title
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      # The title is validated with the base branch's validator, so a PR cannot loosen its own check.
+      - name: Check out the base branch validator
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.base_ref }}
+          path: base
+          sparse-checkout: .github/scripts
+
+      - name: Test the title validator
+        run: bash .github/scripts/check-pr-title.test.sh
+
+      - name: Validate the PR title
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          validator=base/.github/scripts/check-pr-title.sh
+          if [ ! -f "$validator" ]; then
+            # Only until the validator exists on the base branch (the PR that introduces it).
+            echo "::notice title=PR title::The base branch has no validator yet; using the PR's."
+            validator=.github/scripts/check-pr-title.sh
+          fi
+          bash "$validator"

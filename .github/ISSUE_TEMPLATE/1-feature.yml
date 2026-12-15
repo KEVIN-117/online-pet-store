@@ -1,0 +1,121 @@
+name: "Historia de usuario"
+description: "Algo nuevo que un rol o el sistema necesita."
+title: "PREFIJO-N: "
+labels: ["type:feature", "status:needs-refinement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Un issue = un PR pequeño.** Si no entra en tamaño M, divídelo antes de pasarlo a Ready.
+        Describe **qué** y **para quién**, no cómo implementarlo: el diseño va en la spec (`docs/specs/<ID>.md`).
+        Reemplaza `PREFIJO-N` en el título por el ID del área: `SRV-` (server), `ARQ-` (arquitectura) o `WEB-` (client). Ejemplo: `SRV-012`.
+
+  - type: textarea
+    id: historia
+    attributes:
+      label: Historia
+      description: "Quién lo necesita, qué necesita y para qué."
+      placeholder: "Como cliente quiero filtrar el catálogo por tipo de mascota para encontrar rápido lo que necesito."
+    validations:
+      required: true
+
+  - type: dropdown
+    id: componentes
+    attributes:
+      label: Componentes afectados
+      multiple: true
+      options:
+        - server (Go · Laravel Go)
+        - client (Next.js)
+        - Base de datos / migraciones
+        - Arquitectura / contratos de API
+        - Infraestructura / CI
+        - Diseño UI/UX
+        - Documentación
+    validations:
+      required: true
+
+  - type: dropdown
+    id: roles
+    attributes:
+      label: Roles involucrados
+      multiple: true
+      options:
+        - Cliente registrado
+        - Invitado (sin cuenta)
+        - Administrador de la tienda
+        - Sistema (sin usuario)
+
+  - type: textarea
+    id: criterios
+    attributes:
+      label: Criterios de aceptación
+      description: |
+        Cada criterio se tiene que poder verificar con un test o un comando. Formato: Dado / Cuando / Entonces.
+        Si hay un endpoint o una vista protegida, incluye al menos un criterio de **quién NO puede** acceder.
+      value: |
+        - [ ] C1: Dado … cuando … entonces …
+        - [ ] C2: Dado … cuando … entonces …
+        - [ ] Seguridad: Dado un usuario sin el rol o permiso necesario, cuando …, entonces recibe 403 (y 401 sin sesión).
+    validations:
+      required: true
+
+  - type: textarea
+    id: permisos
+    attributes:
+      label: Permisos y alcance de datos
+      description: "Qué rol o policy hace falta (cliente, admin) y qué datos puede ver (por ejemplo, solo sus propios pedidos)."
+      placeholder: "OrderPolicy@view. El cliente solo ve sus pedidos; el admin ve todos."
+
+  - type: textarea
+    id: fuera_de_alcance
+    attributes:
+      label: Fuera de alcance
+      description: "Lo que este issue NO hace. Evita que el alcance crezca durante el desarrollo."
+      placeholder: "- Exportar a PDF (va en otro issue)"
+
+  - type: textarea
+    id: contexto
+    attributes:
+      label: Contexto técnico
+      description: "Endpoints, archivos, issues o documentos relacionados que ya existen. Sin diseño detallado."
+
+  - type: textarea
+    id: dependencias
+    attributes:
+      label: Dependencias
+      description: "Issues que tienen que cerrarse antes. Usa #número."
+      placeholder: "Bloqueado por #123"
+
+  - type: dropdown
+    id: tamano
+    attributes:
+      label: Tamaño
+      options:
+        - "S: menos de medio día, pocos archivos"
+        - "M: hasta 2 días, un componente"
+        - "L: más grande, hay que dividirlo antes de pasar a Ready"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: prioridad
+    attributes:
+      label: Prioridad
+      options:
+        - Alta
+        - Media
+        - Baja
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: ready
+    attributes:
+      label: Definition of Ready
+      description: "Márcalo al refinar. Con todo marcado, el issue puede pasar a Ready."
+      options:
+        - label: Los criterios de aceptación son verificables y tienen un caso de seguridad, si aplica
+        - label: El fuera de alcance está escrito
+        - label: No tiene dependencias abiertas
+        - label: El tamaño es S o M
