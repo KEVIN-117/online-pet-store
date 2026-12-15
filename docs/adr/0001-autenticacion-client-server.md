@@ -33,10 +33,13 @@ Además, el contrato [openapi.yaml](../api/openapi.yaml) (definido en `ARQ-002`)
 - El server NestJS emite:
   - Un **`accessToken` JWT** de corta duración (**15 minutos**), firmado con secreto de entorno (`JWT_SECRET` / `TOKEN_SECRET`), enviado en el cuerpo JSON de `POST /api/v1/auth/login`, `POST /api/v1/auth/register` y `POST /api/v1/auth/refresh`, y consumido por los endpoints protegidos mediante `Authorization: Bearer <token>`.
   - Un **`refresh_token` opaco de alta entropía** (duración **7 días**, rotado en cada `/auth/refresh`), entregado como cookie `httpOnly` (`Path=/api/v1/auth; HttpOnly; Secure; SameSite=Lax`) y persistido únicamente como **hash SHA-256** en PostgreSQL (tabla `RefreshToken`) para permitir revocación inmediata y detección de reuso.
-- El client Next.js 16 actúa como **BFF (Backend-for-Frontend)** en sus Server Actions y Route Handlers:
-  - Al autenticarse desde una Server Action (`client/`), Next.js recibe `accessToken` y la cookie `refresh_token` del server, y persiste **ambos en cookies `httpOnly`, `Secure`, `SameSite=Lax` en el propio dominio de Next.js** (nunca en `localStorage` ni accesibles desde `document.cookie`).
-  - Los Server Components y Server Actions leen la cookie `access_token` del request vía `cookies()` de `next/headers` y la reenvían a NestJS como `Authorization: Bearer <accessToken>`.
-  - Si NestJS responde `401` por expiración del access token, el BFF de Next.js invoca `POST /api/v1/auth/refresh` enviando el `refresh_token`, actualiza ambas cookies `httpOnly` y reintenta la operación de forma transparente.
+- El client Next.js 16 actúa como **BFF (Backend-for-Frontend)** con nombres canónicos de cookies `first-party` en el origen de Next.js (`petshop_access` y `petshop_refresh`, diferenciadas de la cookie `refresh_token` emitida por NestJS):
+  - Al autenticarse desde una Server Action (`client/`), Next.js recibe `accessToken` y la cookie `refresh_token` del server, y persiste ambos en cookies `httpOnly`, `Secure`, `SameSite=Lax`, `Path=/` (`petshop_access` y `petshop_refresh`) en el propio dominio de Next.js (nunca en `localStorage` ni accesibles desde `document.cookie`).
+  - Los Server Components (RSC) y Server Actions leen la cookie `petshop_access` del request vía `cookies()` de `next/headers` y la reenvían a NestJS como `Authorization: Bearer <accessToken>`.
+  - **Regla de renovación sin mutar cookies en RSC:** en Next.js 16 los Server Components son de solo lectura respecto a cookies (`cookies().set()` lanza error en render). Por tanto:
+    - Para **navegación SSR/RSC**, la renovación cuando `petshop_access` falta o expiró se realiza en **`proxy.ts`** (middleware de Next.js 16) o redirigiendo a un Route Handler dedicado (`GET /api/auth/refresh?next=<ruta>`) que sí puede emitir `Set-Cookie`, **nunca** invocando `POST /api/v1/auth/refresh` durante el render de un RSC.
+    - Para **Server Actions y Route Handlers**, el helper BFF sí puede capturar un `401`, invocar `POST /api/v1/auth/refresh` reenviando `Cookie: refresh_token=<valor de petshop_refresh>`, actualizar `petshop_access` y `petshop_refresh`, y reintentar la operación de forma transparente.
+  - Al cerrar sesión desde una Server Action, el BFF invoca `POST /api/v1/auth/logout` reenviando **`Authorization: Bearer <accessToken>` y `Cookie: refresh_token=<valor de petshop_refresh>`** (si `petshop_access` ya expiró, refresca previamente con `/api/v1/auth/refresh` antes de llamar a `/logout`) y limpia siempre `petshop_access` y `petshop_refresh` en el dominio de Next.js.
 
 ### Opción B (Descartada): Cookie de sesión `httpOnly` opaca única (stateful) emitida directamente por NestJS
 
@@ -74,11 +77,12 @@ Adoptamos la **Opción A: JWT (`accessToken` de corta duración) + `refresh_toke
 
 ### 4.2. Hashing de contraseñas: Argon2 (`argon2id`)
 - **Algoritmo obligatorio:** **Argon2id** (descartando `bcrypt`, `scrypt` y hashes rápidos).
-- En el runtime **Bun** de `server/` se usará `argon2id` (mediante el paquete `argon2` o `Bun.password.hash(password, { algorithm: 'argon2id' })` con parámetros OWASP recomendados: memoria ≥ 19 MiB, iteraciones ≥ 2, paralelismo 1).
+- **Implementación obligatoria en `server/`:** usar un paquete npm compatible tanto con **Bun** como con **Node.js** (`argon2` o `@node-rs/argon2`) configurado en modo `argon2id` con parámetros OWASP recomendados (memoria ≥ 19 MiB, iteraciones ≥ 2, paralelismo 1). Se descarta `Bun.password.hash` porque los tests de `server/` (`bun run test` / `bun run test:e2e`) se ejecutan bajo Jest sobre Node.js, donde `Bun` no está definido.
 - Nunca se loguean contraseñas en texto plano ni hashes; los logs de intentos fallidos registran IP/timestamp y un identificador enmascarado del correo, nunca el correo completo ni la contraseña.
 
-### 4.3. Seguridad adicional en `server/`
+### 4.3. Seguridad adicional en `server/` y revocación en `logout`
 - **Guards y RBAC:** `JwtAuthGuard` valida firma y expiración del `accessToken` y adjunta `{ userId, role }` al request; `RolesGuard` verifica permisos por rol (`customer`, `admin`). Sin sesión o token inválido → `401`; rol o propiedad insuficiente → `403`.
+- **Revocación precisa en `POST /api/v1/auth/logout`:** requiere `Authorization: Bearer <accessToken>` válido (`JwtAuthGuard`, responde `401` sin sesión) y acepta la cookie `refresh_token` (`Cookie: refresh_token=<valor>`) para hashear y revocar **exactamente esa sesión** en `RefreshToken` (manteniendo intactas sesiones válidas en otros dispositivos) y limpiar la cookie `refresh_token` (`Max-Age=0`). Si se llama a `/logout` con Bearer válido pero sin cookie `refresh_token`, el server revoca los refresh tokens activos del usuario como fallback seguro.
 - **Propiedad de recursos:** un cliente (`customer`) solo puede ver y modificar sus propios carritos, direcciones y pedidos; intentar operar sobre recursos ajenos responde `403` o `404` según el endpoint.
 - **Rate limiting:** aplicar `@nestjs/throttler` en `/api/v1/auth/login` y `/api/v1/auth/register` para frenar fuerza bruta y enumeración.
 - **Protección CSRF en `/auth/refresh`:** además de `SameSite=Lax`, validar que la petición use `POST` y, cuando venga de un navegador, verificar cabecera `Origin` contra la lista blanca de orígenes permitidos en CORS.
@@ -112,8 +116,17 @@ Navegador                 Next.js 16 (Vercel / BFF)                 NestJS 12 (A
 ```
 
 ### 4.5. Carrito de invitado y fusión
-- El cliente invitado recibe un identificador opaco (`cart_session` en cookie `httpOnly` en Next.js) que se reenvía a NestJS como header `X-Cart-Session` (o cookie `cart_session` directa en pruebas de API).
-- Al invocar `POST /api/v1/auth/login` o `POST /api/v1/auth/register` con `X-Cart-Session`, el server fusiona el carrito de invitado con el del usuario (`SRV-007`) y el client limpia la cookie `cart_session`.
+- El cliente invitado recibe un identificador opaco persistido en Next.js como cookie `httpOnly` `petshop_cart_session` (first-party) que el BFF reenvía a NestJS como header `X-Cart-Session` (o cookie `cart_session` directa en pruebas de API).
+- Al invocar `POST /api/v1/auth/login` o `POST /api/v1/auth/register` con `X-Cart-Session`, el server fusiona el carrito de invitado con el del usuario (`SRV-007`) y el client limpia la cookie `petshop_cart_session`.
+
+### 4.6. Nombres canónicos de cookies
+| Origen | Cookie | Propósito | Flags |
+| --- | --- | --- | --- |
+| **NestJS (`server/`)** | `refresh_token` | Refresh token opaco emitido por `/auth/login`, `/auth/register` y `/auth/refresh` | `HttpOnly; Secure; SameSite=Lax; Path=/api/v1/auth` |
+| **NestJS (`server/`)** | `cart_session` | Identificador alternativo de carrito invitado en llamadas directas a API | `HttpOnly; Secure; SameSite=Lax; Path=/api/v1/cart` |
+| **Next.js (`client/` BFF)** | `petshop_access` | `accessToken` JWT almacenado first-party en el origen de Vercel | `HttpOnly; Secure; SameSite=Lax; Path=/` |
+| **Next.js (`client/` BFF)** | `petshop_refresh` | Copia first-party del `refresh_token` para llamadas BFF a `/auth/refresh` y `/auth/logout` | `HttpOnly; Secure; SameSite=Lax; Path=/` |
+| **Next.js (`client/` BFF)** | `petshop_cart_session` | Identificador de carrito invitado reenviado como `X-Cart-Session` hacia NestJS | `HttpOnly; Secure; SameSite=Lax; Path=/` |
 
 ---
 
@@ -121,8 +134,8 @@ Navegador                 Next.js 16 (Vercel / BFF)                 NestJS 12 (A
 
 | Artefacto / Issue | Impacto concreto |
 | --- | --- |
-| **`SRV-005` (#13)** | Implementa el módulo `modules/auth/` (y modelo `User` + `RefreshToken` en `server/src/prisma/contract.prisma`) con **Argon2id**, JWT access (15m) + refresh cookie `httpOnly` rotatoria (7d), endpoints `POST /api/v1/auth/register`, `POST /api/v1/auth/login`, `POST /api/v1/auth/refresh`, `POST /api/v1/auth/logout`, `GET /api/v1/auth/me`, `JwtAuthGuard`, `RolesGuard` y `@nestjs/throttler`. **Desbloqueado al cerrar `ARQ-001`.** |
-| **`WEB-009` (#29)** | Implementa `/login` (pestañas Ingresar / Crear cuenta) usando Server Actions + `useActionState` en Next.js 16. Guarda `accessToken` y `refresh_token` en cookies `httpOnly` first-party desde el servidor de Next.js (nunca en `localStorage`), reenvía `X-Cart-Session` si existe y renueva automáticamente vía `/api/v1/auth/refresh` ante `401`. |
+| **`SRV-005` (#13)** | Implementa el módulo `modules/auth/` (y modelo `User` + `RefreshToken` en `server/src/prisma/contract.prisma`) con **Argon2id** (paquete `argon2` o `@node-rs/argon2` compatible con Node/Jest y Bun), JWT access (15m) + refresh cookie `httpOnly` rotatoria (7d), endpoints `POST /api/v1/auth/register`, `POST /api/v1/auth/login`, `POST /api/v1/auth/refresh`, `POST /api/v1/auth/logout` (revocando la sesión de la cookie `refresh_token`), `GET /api/v1/auth/me`, `JwtAuthGuard`, `RolesGuard` y `@nestjs/throttler`. **Desbloqueado al cerrar `ARQ-001`.** |
+| **`WEB-009` (#29)** | Implementa `/login` (pestañas Ingresar / Crear cuenta) usando Server Actions + `useActionState` en Next.js 16. Guarda `accessToken` y `refresh_token` en las cookies first-party `petshop_access` y `petshop_refresh` (nunca en `localStorage`), reenvía `X-Cart-Session` (desde `petshop_cart_session`) si existe, renueva en `proxy.ts` / Route Handler `/api/auth/refresh` para navegación RSC (nunca mutando cookies en render de RSC) y en línea en Server Actions, y reenvía `Cookie: refresh_token=...` en `/auth/refresh` y `/auth/logout`. |
 | **`docs/api/openapi.yaml`** | Los `securitySchemes` (`BearerAuth`, `RefreshCookie`, `CartSessionHeader`, `CartSessionCookie`) y las rutas `/api/v1/auth/*` ya coinciden con esta decisión. **Nota de alineación para `SRV-005`:** `SRV-005` exige HTTP `422` para credenciales inválidas (`"Las credenciales no coinciden con nuestros registros."`) y correo duplicado (`"Este correo ya está registrado."`), mientras que `docs/api/openapi.yaml` actualmente documenta `401` y `409` respectivamente; al implementar `SRV-005` se sincronizará `openapi.yaml` para que contrato y tests coincidan al 100%. |
 
 ---
