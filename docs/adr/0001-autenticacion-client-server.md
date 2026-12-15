@@ -37,7 +37,7 @@ Además, el contrato [openapi.yaml](../api/openapi.yaml) (definido en `ARQ-002`)
   - Al autenticarse desde una Server Action (`client/`), Next.js recibe `accessToken` y la cookie `refresh_token` del server, y persiste ambos en cookies `httpOnly`, `Secure`, `SameSite=Lax`, `Path=/` (`petshop_access` y `petshop_refresh`) en el propio dominio de Next.js (nunca en `localStorage` ni accesibles desde `document.cookie`).
   - Los Server Components (RSC) y Server Actions leen la cookie `petshop_access` del request vía `cookies()` de `next/headers` y la reenvían a NestJS como `Authorization: Bearer <accessToken>`.
   - **Regla de renovación sin mutar cookies en RSC:** en Next.js 16 los Server Components son de solo lectura respecto a cookies (`cookies().set()` lanza error en render). Por tanto:
-    - Para **navegación SSR/RSC**, la renovación cuando `petshop_access` falta o expiró se realiza en **`proxy.ts`** (middleware de Next.js 16) o redirigiendo a un Route Handler dedicado (`GET /api/auth/refresh?next=<ruta>`) que sí puede emitir `Set-Cookie`, **nunca** invocando `POST /api/v1/auth/refresh` durante el render de un RSC.
+    - Para **navegación SSR/RSC**, la renovación cuando `petshop_access` falta o expiró se realiza en **`proxy.ts`** (middleware de Next.js 16) o redirigiendo a un Route Handler dedicado (`GET /api/auth/refresh?next=<ruta>`, validando `next` como ruta relativa interna que empiece por `/` y no por `//` para prevenir Open Redirect) que sí puede emitir `Set-Cookie`, **nunca** invocando `POST /api/v1/auth/refresh` durante el render de un RSC.
     - Para **Server Actions y Route Handlers**, el helper BFF sí puede capturar un `401`, invocar `POST /api/v1/auth/refresh` reenviando `Cookie: refresh_token=<valor de petshop_refresh>`, actualizar `petshop_access` y `petshop_refresh`, y reintentar la operación de forma transparente.
   - Al cerrar sesión desde una Server Action, el BFF invoca `POST /api/v1/auth/logout` reenviando **`Authorization: Bearer <accessToken>` y `Cookie: refresh_token=<valor de petshop_refresh>`** (si `petshop_access` ya expiró, refresca previamente con `/api/v1/auth/refresh` antes de llamar a `/logout`) y limpia siempre `petshop_access` y `petshop_refresh` en el dominio de Next.js.
 
@@ -67,7 +67,7 @@ Adoptamos la **Opción A: JWT (`accessToken` de corta duración) + `refresh_toke
 ### 4.1. Tokens, expiración y rotación
 - **`accessToken` (JWT):**
   - Duración: **15 minutos** (`expiresIn: '15m'`).
-  - Claims mínimos: `sub` (ID del usuario), `role` (`customer` | `admin`), `iat`, `exp`. No incluir PII sensible (ni contraseña, ni dirección, ni teléfono).
+  - Claims mínimos: `sub` (ID del usuario), `roles` (slugs de roles asignados, p. ej. `['customer']`), `permVersion` (versión de permisos del usuario para invalidación de caché), `iat`, `exp`. **No** se embebe el array completo de permisos dentro del JWT para evitar crecimiento del header y desactualización ante cambios en caliente desde la UI. No incluir PII sensible (ni contraseña, ni dirección, ni teléfono).
   - Transmisión hacia NestJS: header `Authorization: Bearer <accessToken>`.
 - **`refresh_token` (opaco, 256 bits de entropía):**
   - Duración: **7 días**.
@@ -80,14 +80,57 @@ Adoptamos la **Opción A: JWT (`accessToken` de corta duración) + `refresh_toke
 - **Implementación obligatoria en `server/`:** usar un paquete npm compatible tanto con **Bun** como con **Node.js** (`argon2` o `@node-rs/argon2`) configurado en modo `argon2id` con parámetros OWASP recomendados (memoria ≥ 19 MiB, iteraciones ≥ 2, paralelismo 1). Se descarta `Bun.password.hash` porque los tests de `server/` (`bun run test` / `bun run test:e2e`) se ejecutan bajo Jest sobre Node.js, donde `Bun` no está definido.
 - Nunca se loguean contraseñas en texto plano ni hashes; los logs de intentos fallidos registran IP/timestamp y un identificador enmascarado del correo, nunca el correo completo ni la contraseña.
 
-### 4.3. Seguridad adicional en `server/` y revocación en `logout`
-- **Guards y RBAC:** `JwtAuthGuard` valida firma y expiración del `accessToken` y adjunta `{ userId, role }` al request; `RolesGuard` verifica permisos por rol (`customer`, `admin`). Sin sesión o token inválido → `401`; rol o propiedad insuficiente → `403`.
+### 4.3. Autorización: RBAC dinámico, extensible por permisos y control total de UI
+
+Siguiendo las prácticas de diseño de sistemas de permisos modernos (enfoque *permission-first*, separación de capas UI/datos y gestión sin redeploys), el control de acceso de PetShop se basa en **RBAC dinámico orientado a permisos atómicos** con alcance por registro (*ownership*):
+
+#### Principios obligatorios
+1. **Permission-First (nunca hardcodear roles en el código):** ni el backend (`@RequirePermissions(...)`) ni el frontend (`can('orders:read:all')`) comprueban nombres de roles fijos (`if (role === 'admin')`). Todo chequeo evalúa **claves de permiso atómicas**. Así, crear un rol nuevo desde la UI (p. ej. `marketing_manager` o `warehouse_operator`) y asignarle permisos existentes funciona **de inmediato sin redeploy**.
+2. **Control total y visibilidad cero sin permiso (UI + Server):**
+   - **En el client (Next.js 16):** cada sección, ruta, ítem de navegación, pestaña y botón de acción declara el permiso requerido. Si el usuario no posee el permiso efectivo (devuelto por `GET /api/v1/auth/me`), **no se renderiza absolutamente nada** de esa sección, menú ni acción (las rutas protegidas responden `notFound()` / sin acceso sin filtrar la existencia del módulo).
+   - **En el server (NestJS 12 — fuente única de verdad):** ocultar elementos en UI mejora la UX y reduce superficie, pero **todo endpoint valida independientemente** con `JwtAuthGuard` + `PermissionsGuard` + validación de alcance (`own` vs. `all`). Sin sesión → `401`; sin permiso o fuera de alcance → `403` (o `404` cuando no deba revelarse existencia).
+3. **Menor privilegio (PoLP) y prevención de escalación:**
+   - El registro público (`POST /api/v1/auth/register`) asigna siempre el rol base `customer` en el servidor, ignorando o rechazando cualquier campo `role`/`roles` enviado por el cliente.
+   - Los roles marcados como `isSystem = true` (ej. `customer`, `super_admin`) no pueden eliminarse desde la UI; un administrador no puede revocar su propio último rol con permiso `roles:manage` ni asignar permisos que no posee.
+
+#### Modelo de datos RBAC (5 tablas en PostgreSQL / Prisma 8)
+- **`User`**: identidad del usuario + `permissionVersion` (entero incremental para invalidación inmediata ante cambios de rol).
+- **`Role`**: `id`, `slug` (único), `name`, `description`, `isSystem` (boolean), `active` (boolean).
+- **`Permission`**: `id`, `key` (único, formato `<modulo>:<accion>` o `<modulo>:<accion>:<alcance>`), `module`, `action`, `scope` (`own` | `all` | `ui`), `description`.
+- **`UserRole`** (N:M): un usuario puede tener uno o más roles; sus permisos efectivos son la **unión** de los permisos de todos sus roles activos.
+- **`RolePermission`** (N:M): matriz editable 100% desde la UI de administración sin tocar código ni redeployar.
+
+#### Roles base iniciales (semilla extensible desde UI)
+| Rol base (`slug`) | `isSystem` | Alcance inicial típico |
+| --- | --- | --- |
+| `customer` | `true` | Carrito propio, direcciones propias, pedidos propios, perfil propio. |
+| `catalog_manager` | `false` | Gestión de productos, variantes, categorías, marcas, imágenes e inventario. |
+| `order_manager` | `false` | Lectura y actualización de estado de todos los pedidos y gestión de cupones. |
+| `support_agent` | `false` | Lectura de pedidos y clientes para atención (sin borrado ni cambios de roles/precios). |
+| `super_admin` | `true` | Control total del sistema, incluida la gestión de roles, permisos y usuarios desde la UI. |
+
+> Cualquier rol adicional (ej. `inventory_auditor`, `content_editor`, `finance_viewer`) se crea y configura desde la UI asignando permisos del catálogo existente.
+
+#### Catálogo base de permisos (2 capas: UI + Recursos/Datos)
+- **Capa 1 — Acceso a secciones/menús de UI (`scope = ui`):**
+  `ui:admin:access`, `ui:catalog:view`, `ui:orders:view`, `ui:coupons:view`, `ui:customers:view`, `ui:roles:view`, `ui:audit:view`.
+- **Capa 2 — Acciones sobre recursos con alcance (`own` vs. `all`):**
+  - **Catálogo:** `products:read`, `products:create`, `products:update`, `products:delete`, `inventory:update`, `categories:manage`, `brands:manage`.
+  - **Carrito y direcciones:** `cart:manage:own`, `addresses:manage:own`.
+  - **Pedidos y cupones:** `orders:create:own`, `orders:read:own`, `orders:read:all`, `orders:update:status`, `coupons:manage`.
+  - **Usuarios, roles y auditoría:** `users:read`, `users:assign_roles`, `roles:read`, `roles:manage`, `audit:read`.
+
+#### Resolución, caché, revocación en caliente y auditoría
+- **Resolución rápida sin saturar DB ni inflar el JWT:** `PermissionsGuard` resuelve el set efectivo de permisos del `userId` usando caché en memoria (o Redis cuando escale horizontalmente) indexada por `(userId, permissionVersion)` con TTL corto (ej. 60 s). Al modificar un rol o sus permisos desde la UI, se invalida la caché del rol/usuarios afectados y se incrementa `permissionVersion`, de modo que los cambios aplican de inmediato sin esperar a que expire el `accessToken` de 15 minutos.
+- **Contrato hacia el client (`GET /api/v1/auth/me`):** devuelve `{ id, name, email, roles: string[], permissions: string[] }` para que Next.js filtre rutas, menús, secciones y botones de forma determinista.
+- **Auditoría:** toda creación/edición/eliminación de roles, cambio en `RolePermission`, asignación en `UserRole` e intento denegado (`403`) en rutas administrativas se registra en log de auditoría (`actorId`, `action`, `target`, `timestamp`).
+
+### 4.4. Seguridad adicional en `server/` y revocación en `logout`
 - **Revocación precisa en `POST /api/v1/auth/logout`:** requiere `Authorization: Bearer <accessToken>` válido (`JwtAuthGuard`, responde `401` sin sesión) y acepta la cookie `refresh_token` (`Cookie: refresh_token=<valor>`) para hashear y revocar **exactamente esa sesión** en `RefreshToken` (manteniendo intactas sesiones válidas en otros dispositivos) y limpiar la cookie `refresh_token` (`Max-Age=0`). Si se llama a `/logout` con Bearer válido pero sin cookie `refresh_token`, el server revoca los refresh tokens activos del usuario como fallback seguro.
-- **Propiedad de recursos:** un cliente (`customer`) solo puede ver y modificar sus propios carritos, direcciones y pedidos; intentar operar sobre recursos ajenos responde `403` o `404` según el endpoint.
 - **Rate limiting:** aplicar `@nestjs/throttler` en `/api/v1/auth/login` y `/api/v1/auth/register` para frenar fuerza bruta y enumeración.
 - **Protección CSRF en `/auth/refresh`:** además de `SameSite=Lax`, validar que la petición use `POST` y, cuando venga de un navegador, verificar cabecera `Origin` contra la lista blanca de orígenes permitidos en CORS.
 
-### 4.4. Flujo de referencia (`client/` Next.js 16 ↔ `server/` NestJS 12)
+### 4.5. Flujo de referencia (`client/` Next.js 16 ↔ `server/` NestJS 12)
 
 ```text
 Navegador                 Next.js 16 (Vercel / BFF)                 NestJS 12 (API)
@@ -115,11 +158,11 @@ Navegador                 Next.js 16 (Vercel / BFF)                 NestJS 12 (A
    │<───────────────────────────────┤                                      │
 ```
 
-### 4.5. Carrito de invitado y fusión
+### 4.6. Carrito de invitado y fusión
 - El cliente invitado recibe un identificador opaco persistido en Next.js como cookie `httpOnly` `petshop_cart_session` (first-party) que el BFF reenvía a NestJS como header `X-Cart-Session` (o cookie `cart_session` directa en pruebas de API).
 - Al invocar `POST /api/v1/auth/login` o `POST /api/v1/auth/register` con `X-Cart-Session`, el server fusiona el carrito de invitado con el del usuario (`SRV-007`) y el client limpia la cookie `petshop_cart_session`.
 
-### 4.6. Nombres canónicos de cookies
+### 4.7. Nombres canónicos de cookies
 | Origen | Cookie | Propósito | Flags |
 | --- | --- | --- | --- |
 | **NestJS (`server/`)** | `refresh_token` | Refresh token opaco emitido por `/auth/login`, `/auth/register` y `/auth/refresh` | `HttpOnly; Secure; SameSite=Lax; Path=/api/v1/auth` |
@@ -134,9 +177,10 @@ Navegador                 Next.js 16 (Vercel / BFF)                 NestJS 12 (A
 
 | Artefacto / Issue | Impacto concreto |
 | --- | --- |
-| **`SRV-005` (#13)** | Implementa el módulo `modules/auth/` (y modelo `User` + `RefreshToken` en `server/src/prisma/contract.prisma`) con **Argon2id** (paquete `argon2` o `@node-rs/argon2` compatible con Node/Jest y Bun), JWT access (15m) + refresh cookie `httpOnly` rotatoria (7d), endpoints `POST /api/v1/auth/register`, `POST /api/v1/auth/login`, `POST /api/v1/auth/refresh`, `POST /api/v1/auth/logout` (revocando la sesión de la cookie `refresh_token`), `GET /api/v1/auth/me`, `JwtAuthGuard`, `RolesGuard` y `@nestjs/throttler`. **Desbloqueado al cerrar `ARQ-001`.** |
-| **`WEB-009` (#29)** | Implementa `/login` (pestañas Ingresar / Crear cuenta) usando Server Actions + `useActionState` en Next.js 16. Guarda `accessToken` y `refresh_token` en las cookies first-party `petshop_access` y `petshop_refresh` (nunca en `localStorage`), reenvía `X-Cart-Session` (desde `petshop_cart_session`) si existe, renueva en `proxy.ts` / Route Handler `/api/auth/refresh` para navegación RSC (nunca mutando cookies en render de RSC) y en línea en Server Actions, y reenvía `Cookie: refresh_token=...` en `/auth/refresh` y `/auth/logout`. |
-| **`docs/api/openapi.yaml`** | Los `securitySchemes` (`BearerAuth`, `RefreshCookie`, `CartSessionHeader`, `CartSessionCookie`) y las rutas `/api/v1/auth/*` ya coinciden con esta decisión. **Nota de alineación para `SRV-005`:** `SRV-005` exige HTTP `422` para credenciales inválidas (`"Las credenciales no coinciden con nuestros registros."`) y correo duplicado (`"Este correo ya está registrado."`), mientras que `docs/api/openapi.yaml` actualmente documenta `401` y `409` respectivamente; al implementar `SRV-005` se sincronizará `openapi.yaml` para que contrato y tests coincidan al 100%. |
+| **`SRV-005` (#13)** | Implementa el módulo `modules/auth/` y el esquema RBAC base (`User`, `Role`, `Permission`, `UserRole`, `RolePermission`, `RefreshToken` en `server/src/prisma/contract.prisma` + seed de roles/permisos base) con **Argon2id** (paquete `argon2` o `@node-rs/argon2` compatible con Node/Jest y Bun), JWT access (15m) + refresh cookie `httpOnly` rotatoria (7d), endpoints `POST /api/v1/auth/register` (siempre rol `customer`), `POST /api/v1/auth/login`, `POST /api/v1/auth/refresh`, `POST /api/v1/auth/logout` (revocando la sesión de la cookie `refresh_token`), `GET /api/v1/auth/me` (devolviendo `roles` y `permissions`), `JwtAuthGuard`, `PermissionsGuard` (`@RequirePermissions`) y `@nestjs/throttler`. **Desbloqueado al cerrar `ARQ-001`.** |
+| **`WEB-009` (#29)** | Implementa `/login` (pestañas Ingresar / Crear cuenta) usando Server Actions + `useActionState` en Next.js 16. Guarda `accessToken` y `refresh_token` en las cookies first-party `petshop_access` y `petshop_refresh` (nunca en `localStorage`), reenvía `X-Cart-Session` (desde `petshop_cart_session`) si existe, renueva en `proxy.ts` / Route Handler `/api/auth/refresh` para navegación RSC (validando `next` como ruta relativa interna contra Open Redirect y nunca mutando cookies en render de RSC) y en línea en Server Actions, reenvía `Cookie: refresh_token=...` en `/auth/refresh` y `/auth/logout`, y expone el helper de permisos (`permissions` desde `/auth/me`) para ocultar toda sección/acción sin permiso. |
+| **Issues futuros (Gestión de Roles y Permisos en UI)** | El CRUD administrativo de roles, asignación de permisos (`RolePermission`) y asignación de roles a usuarios (`UserRole`) se implementará en issues dedicados posteriores (`SRV` + `WEB`), apoyándose directamente en las 5 tablas RBAC y el decorador `@RequirePermissions` definidos aquí, sin requerir cambios de arquitectura ni redeploys al crear nuevos roles. |
+| **`docs/api/openapi.yaml`** | Los `securitySchemes` (`BearerAuth`, `RefreshCookie`, `CartSessionHeader`, `CartSessionCookie`) y las rutas `/api/v1/auth/*` ya coinciden con esta decisión. **Nota de alineación para `SRV-005`:** `SRV-005` exige HTTP `422` para credenciales inválidas (`"Las credenciales no coinciden con nuestros registros."`) y correo duplicado (`"Este correo ya está registrado."`), mientras que `docs/api/openapi.yaml` actualmente documenta `401` y `409` respectivamente; además `AuthUser` deberá evolucionar de `role: string` a `roles: string[]` + `permissions: string[]`. Todo ello se sincronizará en `openapi.yaml` al implementar `SRV-005`. |
 
 ---
 
@@ -162,3 +206,7 @@ Navegador                 Next.js 16 (Vercel / BFF)                 NestJS 12 (A
 - Contrato OpenAPI v1: [docs/api/openapi.yaml](../api/openapi.yaml)
 - Especificación UI/UX: [docs/design/ui-ux-spec.md](../design/ui-ux-spec.md) (§3.6) y prototipo [docs/design/prototype/login.html](../design/prototype/login.html)
 - OWASP Password Storage Cheat Sheet (Argon2id) y NestJS Authentication docs
+- Referencias de diseño RBAC:
+  - LoginRadius — *How to Design an Effective RBAC System* (`https://www.loginradius.com/blog/identity/design-effective-rbac-system`)
+  - ByteByteGo — *How Do We Design a Permission System?* (`https://bytebytego.com/guides/how-do-we-design-a-permission-system/`)
+  - NocoBase — *How to Design an RBAC (Role-Based Access Control) System* (`https://www.nocobase.com/blog/how-to-design-rbac-role-based-access-control-system/`)
