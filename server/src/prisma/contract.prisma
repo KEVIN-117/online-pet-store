@@ -1,0 +1,75 @@
+// use prisma-8
+
+model PetType {
+  id         Int                @id @default(autoincrement())
+  name       String
+  slug       String             @unique
+  active     Boolean            @default(true)
+  categories Category[]
+  products   Product[]
+  createdAt  DateTime           @default(now()) @onCreate(now())
+  updatedAt  temporal.UpdatedAt
+}
+
+model Category {
+  id        Int                @id @default(autoincrement())
+  name      String
+  slug      String             @unique
+  petTypeId Int
+  petType   PetType            @relation(fields: [petTypeId], references: [id])
+  products  Product[]
+  createdAt DateTime           @default(now()) @onCreate(now())
+  updatedAt temporal.UpdatedAt
+}
+
+model Brand {
+  id        Int                @id @default(autoincrement())
+  name      String
+  slug      String             @unique
+  products  Product[]
+  createdAt DateTime           @default(now()) @onCreate(now())
+  updatedAt temporal.UpdatedAt
+}
+
+model Product {
+  id          Int                @id @default(autoincrement())
+  name        String
+  slug        String             @unique
+  description String?
+  brandId     Int
+  brand       Brand              @relation(fields: [brandId], references: [id])
+  categoryId  Int
+  category    Category           @relation(fields: [categoryId], references: [id])
+  petTypeId   Int
+  petType     PetType            @relation(fields: [petTypeId], references: [id])
+  rating      Int                @default(0)
+  active      Boolean            @default(true)
+  variants    ProductVariant[]
+  images      ProductImage[]
+  createdAt   DateTime           @default(now()) @onCreate(now())
+  updatedAt   temporal.UpdatedAt
+}
+
+model ProductVariant {
+  id            Int                @id @default(autoincrement())
+  productId     Int
+  product       Product            @relation(fields: [productId], references: [id], onDelete: Cascade)
+  presentation  String
+  sku           String             @unique
+  price         Int
+  previousPrice Int?
+  stock         Int                @default(0)
+  createdAt     DateTime           @default(now()) @onCreate(now())
+  updatedAt     temporal.UpdatedAt
+}
+
+model ProductImage {
+  id        Int                @id @default(autoincrement())
+  productId Int
+  product   Product            @relation(fields: [productId], references: [id], onDelete: Cascade)
+  url       String
+  alt       String?
+  position  Int                @default(0)
+  createdAt DateTime           @default(now()) @onCreate(now())
+  updatedAt temporal.UpdatedAt
+}

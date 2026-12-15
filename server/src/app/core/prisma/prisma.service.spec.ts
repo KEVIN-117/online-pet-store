@@ -16,13 +16,13 @@ describe('PrismaService', () => {
     expect(service).toBeDefined();
   });
 
-  it('should disconnect on module destroy', async () => {
-    const disconnectSpy = jest
-      .spyOn(service, '$disconnect')
+  it('should close connection on module destroy', async () => {
+    const closeSpy = jest
+      .spyOn(service.client, 'close')
       .mockResolvedValueOnce();
 
     await service.onModuleDestroy();
 
-    expect(disconnectSpy).toHaveBeenCalledTimes(1);
+    expect(closeSpy).toHaveBeenCalledTimes(1);
   });
 });
