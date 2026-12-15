@@ -6,11 +6,11 @@
 
 | Área | Tecnología |
 | --- | --- |
-| **Server** | **Go 1.27+**, [Laravel Go](https://laravel.com/go) (router sobre `net/http`, modelos como structs, migraciones, auth, queues), **PostgreSQL** |
+| **Server** | **NestJS** (TypeScript, migración `10 → 11 → 12` según [ADR-0002](docs/adr/0002-migracion-nestjs-12.md)), **Prisma**, **PostgreSQL**, **Bun** |
 | **Client** | **Next.js 16** (App Router), **React 19**, **Tailwind CSS 4**, **TypeScript** estricto, **Bun** |
 | **Infra & CI** | Docker / `docker-compose`, GitHub Actions (imágenes en `ghcr.io` / GitHub Packages), Vercel (preview del client) |
 
-> **Estado actual de `server/`:** todavía contiene el prototipo heredado en NestJS (ahora gestionado con Bun). La migración a **Laravel Go** está planificada en el milestone **Server** (issues `SRV-*`). No se agrega código nuevo al servidor NestJS.
+> **Estado actual de `server/`:** corre sobre **NestJS 10 + Prisma 5** gestionado con **Bun**. El plan de migración incremental hacia **NestJS 12** (`10 → 11` en `SRV-001` y `11 → 12` en `SRV-013`) y la estructura objetivo de módulos (`products`, `cart`, `orders`, `users`) están documentados en [docs/adr/0002-migracion-nestjs-12.md](docs/adr/0002-migracion-nestjs-12.md).
 
 ## Estructura del repositorio
 
@@ -22,8 +22,9 @@ online-pet-store/
 │       ├── modules/         # Módulos de dominio (products, orders, users)
 │       ├── components/      # Componentes reutilizables de UI
 │       └── lib/             # Utilidades compartidas
-├── server/                  # API backend (migración planificada a Laravel Go)
+├── server/                  # API backend en NestJS + Prisma + PostgreSQL (Bun)
 ├── docs/
+│   ├── adr/                 # Architecture Decision Records (ej. 0002-migracion-nestjs-12.md)
 │   ├── design/              # Prototipo HTML, tokens.json y ui-ux-spec.md
 │   └── specs/               # Especificaciones por issue (<ID>.md)
 ├── .github/                 # Workflows de CI (Docker GHCR, PR title) y plantillas
@@ -53,18 +54,19 @@ bun run build
 
 ### Server (`server/`)
 
-> Mientras siga activo el prototipo heredado en NestJS:
 ```bash
 cd server
 bun install
+bunx prisma generate
 bun run start:dev
 ```
 
-> Una vez migrado a Laravel Go (`SRV-*`):
+Otros comandos útiles en `server/`:
+
 ```bash
-cd server
-laravel dev
-laravel migrate
+bun run lint
+bun run test
+bun run build
 ```
 
 ## Documentación y flujo de agentes
