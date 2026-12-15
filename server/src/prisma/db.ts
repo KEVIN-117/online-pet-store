@@ -6,7 +6,9 @@ import contractJson from './contract.json';
 
 export const contract = contractFromJson<Contract>(contractJson);
 
-export const db = postgres({
-  contract,
-  url: process.env['DATABASE_URL']!,
-});
+export function createDb(url = process.env['DATABASE_URL']!) {
+  return postgres({
+    contract,
+    url,
+  });
+}

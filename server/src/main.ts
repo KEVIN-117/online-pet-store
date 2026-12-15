@@ -3,7 +3,7 @@ import { Logger } from '@nestjs/common';
 import { AppModule } from './app.module';
 import { configureApp } from './app.setup';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
-import { envs } from './config/envs';
+import { envs } from './core/config/envs';
 
 async function bootstrap() {
   const logger = new Logger('bootstrap');

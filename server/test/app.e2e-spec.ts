@@ -3,7 +3,7 @@ import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { AppModule } from './../src/app.module';
 import { configureApp } from './../src/app.setup';
-import { PrismaService } from './../src/app/core/prisma/prisma.service';
+import { PrismaService } from './../src/core/prisma/prisma.service';
 
 describe('AppController (e2e)', () => {
   let app: INestApplication;
