@@ -21,7 +21,7 @@ label "status:ready"            "0E8A16" "Cumple la Definition of Ready"
 label "status:blocked"          "B60205" "Bloqueado por otro issue o factor externo"
 
 # Componente
-label "svc:server" "5319E7" "API en Go (Laravel Go)"
+label "svc:server" "5319E7" "API en NestJS (server/)"
 label "svc:client" "0052CC" "Frontend Next.js"
 label "svc:db"     "006B75" "Base de datos y migraciones"
 label "svc:arch"   "006B75" "Arquitectura y contratos de API"

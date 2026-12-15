@@ -1,8 +1,8 @@
-# PetShop Server (Prototipo NestJS heredado)
+# PetShop Server (NestJS)
 
-> **Nota:** este directorio contiene el prototipo inicial en **NestJS + Prisma** (gestionado con **Bun**). El backend definitivo se implementará en **Go 1.27+ con [Laravel Go](https://laravel.com/go)** dentro del milestone **Server** (`SRV-*`). No agregues funcionalidad nueva sobre este servidor heredado.
+> API de la tienda en **NestJS + Prisma**, gestionada con **Bun**. Hoy está en NestJS 10. La migración a **NestJS 12** (10 → 11 → 12, según la [guía oficial](https://docs.nestjs.com/migration-guide)) está planificada en el milestone **Server**: ARQ-006, SRV-001 y SRV-013.
 
-## Instalación y ejecución (prototipo actual)
+## Instalación y ejecución
 
 ```bash
 bun install
@@ -18,4 +18,4 @@ bun run start:prod
 
 ## Referencias
 
-- Estándares de backend (Laravel Go) y flujo de trabajo: [../CLAUDE.md](../CLAUDE.md) y [../AGENTS.md](../AGENTS.md).
+- Estándares de backend (NestJS) y flujo de trabajo: [../CLAUDE.md](../CLAUDE.md) y [../AGENTS.md](../AGENTS.md).

@@ -37,7 +37,7 @@ El formato oficial está en `.github/ISSUE_TEMPLATE/issue.md`. Cópialo **sin ca
 - Formato **Dado / Cuando / Entonces**, cada uno verificable con un test o un comando.
 - El criterio de 403/401 va **solo** si hay un endpoint o una vista protegida, y con el permiso y el endpoint reales.
 - La línea `(Bug) Un test reproduce…` va **solo** en bugs, y sin el prefijo `(Bug)`.
-- La última línea (tests, lint, typecheck) va siempre. Ajusta los checks al componente: `go test` / `go vet` en el server, lint/typecheck en el client.
+- La última línea (tests, lint, typecheck) va siempre. Ajusta los checks al componente: lint, typecheck y Jest en el server; lint, typecheck y Vitest en el client.
 
 **Preguntas abiertas**: solo si el issue queda en `status:needs-refinement`. Si no, **borra la sección**.
 

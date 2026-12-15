@@ -24,16 +24,6 @@ find_up() {
 fail() { echo "$1" >&2; exit 2; }
 
 case "$file" in
-  *.go)
-    command -v gofmt >/dev/null 2>&1 || exit 0
-    gofmt -w "$file" >/dev/null 2>&1 || true
-    mod="$(find_up "$file" go.mod)" || exit 0
-    pkg="$(cd "$(dirname "$file")" && pwd)"
-    out="$(cd "$mod" && go vet "$pkg" 2>&1)" \
-      || fail "go vet encontró problemas en $file:
-$out"
-    ;;
-
   *.ts|*.tsx|*.mts|*.js|*.jsx|*.mjs)
     root="$(find_up "$file" package.json)" || exit 0
     [[ -d "$root/node_modules" ]] || exit 0

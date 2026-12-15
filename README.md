@@ -6,11 +6,11 @@
 
 | Área | Tecnología |
 | --- | --- |
-| **Server** | **Go 1.27+**, [Laravel Go](https://laravel.com/go) (router sobre `net/http`, modelos como structs, migraciones, auth, queues), **PostgreSQL** |
+| **Server** | [NestJS](https://docs.nestjs.com) (TypeScript), **Prisma**, **PostgreSQL**, gestionado con **Bun** |
 | **Client** | **Next.js 16** (App Router), **React 19**, **Tailwind CSS 4**, **TypeScript** estricto, **Bun** |
 | **Infra & CI** | Docker / `docker-compose`, GitHub Actions (imágenes en `ghcr.io` / GitHub Packages), Vercel (preview del client) |
 
-> **Estado actual de `server/`:** todavía contiene el prototipo heredado en NestJS (ahora gestionado con Bun). La migración a **Laravel Go** está planificada en el milestone **Server** (issues `SRV-*`). No se agrega código nuevo al servidor NestJS.
+> **Estado actual de `server/`:** NestJS 10 con Prisma, gestionado con Bun. La migración a **NestJS 12** (10 → 11 → 12, según la [guía oficial](https://docs.nestjs.com/migration-guide)) está planificada en el milestone **Server**: ARQ-006, SRV-001 y SRV-013.
 
 ## Estructura del repositorio
 
@@ -22,7 +22,7 @@ online-pet-store/
 │       ├── modules/         # Módulos de dominio (products, orders, users)
 │       ├── components/      # Componentes reutilizables de UI
 │       └── lib/             # Utilidades compartidas
-├── server/                  # API backend (migración planificada a Laravel Go)
+├── server/                  # API backend en NestJS + Prisma
 ├── docs/
 │   ├── design/              # Prototipo HTML, tokens.json y ui-ux-spec.md
 │   └── specs/               # Especificaciones por issue (<ID>.md)
@@ -53,18 +53,11 @@ bun run build
 
 ### Server (`server/`)
 
-> Mientras siga activo el prototipo heredado en NestJS:
 ```bash
 cd server
 bun install
+bunx prisma migrate dev
 bun run start:dev
-```
-
-> Una vez migrado a Laravel Go (`SRV-*`):
-```bash
-cd server
-laravel dev
-laravel migrate
 ```
 
 ## Documentación y flujo de agentes

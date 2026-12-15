@@ -23,7 +23,7 @@
 ## Tests a escribir primero
 | Criterio | Tipo | Archivo::caso | Comando |
 |---|---|---|---|
-| C1 | unitario / feature | `server/.../cart_test.go::TestX` | `go test ./internal/cart -run TestX` |
+| C1 | unitario / e2e | `server/src/cart/cart.service.spec.ts` › "caso X" | `bun run test -- src/cart/cart.service.spec.ts -t "caso X"` |
 | C2 | componente | `client/src/....test.tsx` | `bunx vitest run <archivo>` |
 
 ## Verificación (project-explorer)
