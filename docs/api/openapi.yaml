@@ -1,0 +1,1561 @@
+openapi: 3.1.0
+info:
+  title: PetShop API
+  version: 1.0.0
+  summary: Contrato oficial v1 de la API de PetShop
+  description: >-
+    Contrato OpenAPI v1 entre el client (Next.js) y el server (NestJS + Prisma).
+    Todos los importes monetarios se representan en centavos como enteros (`integer`).
+    Los errores de validación devuelven HTTP `422` con mensajes agrupados por campo.
+  license:
+    name: MIT
+    identifier: MIT
+
+servers:
+  - url: /
+    description: Servidor actual (relativo al host de despliegue)
+
+tags:
+  - name: Health
+    description: Estado de salud del servicio.
+  - name: Catalog
+    description: Tipos de mascota, categorías y catálogo público de productos.
+  - name: Newsletter
+    description: Suscripción al boletín de novedades.
+  - name: Cart
+    description: Gestión del carrito de compras y aplicación de cupones (invitado o autenticado).
+  - name: Orders
+    description: Checkout y consulta de pedidos del cliente.
+  - name: Auth
+    description: Registro, inicio de sesión, renovación de token y perfil del usuario.
+
+paths:
+  /health:
+    get:
+      tags: [Health]
+      operationId: getHealth
+      summary: Verificar salud del servidor
+      description: Endpoint público excluido del prefijo `/api` para probes de disponibilidad.
+      security: []
+      responses:
+        '200':
+          description: Servidor operativo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/v1/pet-types:
+    get:
+      tags: [Catalog]
+      operationId: listPetTypes
+      summary: Listar tipos de mascota activos
+      description: >-
+        Devuelve los tipos de mascota activos (perro, gato, ave, pez, roedor, reptil)
+        para la pantalla de inicio y los filtros del catálogo. Endpoint público.
+      security: []
+      responses:
+        '200':
+          description: Lista de tipos de mascota activos.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PetType'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/v1/categories:
+    get:
+      tags: [Catalog]
+      operationId: listCategories
+      summary: Listar categorías del catálogo
+      description: >-
+        Lista las categorías disponibles, opcionalmente filtradas por slug de tipo de mascota.
+        Endpoint público.
+      security: []
+      parameters:
+        - name: pet_type
+          in: query
+          required: false
+          description: Slug del tipo de mascota (ej. `perro`, `gato`).
+          schema:
+            type: string
+            example: perro
+      responses:
+        '200':
+          description: Lista de categorías.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Category'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /api/v1/products:
+    get:
+      tags: [Catalog]
+      operationId: listProducts
+      summary: Listar productos activos con filtros, búsqueda, orden y paginación
+      description: >-
+        Retorna únicamente productos activos paginados (12 por página por defecto).
+        Soporta filtros combinables, búsqueda por nombre y marca, y ordenamiento incluyendo
+        `bestsellers` para los 4 más vendidos en la pantalla de inicio. Endpoint público.
+      security: []
+      parameters:
+        - name: pet_type
+          in: query
+          required: false
+          description: Slug del tipo de mascota.
+          schema:
+            type: string
+            example: perro
+        - name: category
+          in: query
+          required: false
+          description: Slug de la categoría.
+          schema:
+            type: string
+            example: alimento-seco
+        - name: precio_min
+          in: query
+          required: false
+          description: Precio mínimo en centavos (entero >= 0). Debe ser <= `precio_max`.
+          schema:
+            type: integer
+            minimum: 0
+            example: 2000
+        - name: precio_max
+          in: query
+          required: false
+          description: Precio máximo en centavos (entero >= 0).
+          schema:
+            type: integer
+            minimum: 0
+            example: 10000
+        - name: in_stock
+          in: query
+          required: false
+          description: Si es `true`, devuelve solo productos con al menos una variante con stock > 0.
+          schema:
+            type: boolean
+            example: true
+        - name: on_sale
+          in: query
+          required: false
+          description: Si es `true`, devuelve solo productos con descuento activo (`previousPrice > price`).
+          schema:
+            type: boolean
+            example: true
+        - name: q
+          in: query
+          required: false
+          description: Búsqueda por coincidencia en nombre del producto o nombre de la marca.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 100
+            example: croquetas
+        - name: sort
+          in: query
+          required: false
+          description: Criterio de ordenamiento.
+          schema:
+            type: string
+            enum: [relevance, price_asc, price_desc, rating_desc, bestsellers]
+            default: relevance
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/LimitParam'
+      responses:
+        '200':
+          description: Página de productos activos con metadatos de paginación.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedProductsResponse'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /api/v1/products/{slug}:
+    get:
+      tags: [Catalog]
+      operationId: getProductBySlug
+      summary: Obtener detalle de un producto activo por slug
+      description: >-
+        Devuelve el producto con todas sus variantes (incluyendo `discountPercent` calculado
+        en el servidor), galería de imágenes y productos relacionados de la misma categoría
+        excluyendo el actual. Responde 404 si no existe o está inactivo. Endpoint público.
+      security: []
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          description: Identificador slug único del producto.
+          schema:
+            type: string
+            example: croquetas-perro-adulto-3kg
+      responses:
+        '200':
+          description: Detalle completo del producto.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductDetailResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/newsletter:
+    post:
+      tags: [Newsletter]
+      operationId: subscribeNewsletter
+      summary: Suscribir un correo al boletín
+      description: >-
+        Registra un correo electrónico en el boletín de novedades. Valida el formato del correo
+        y rechaza correos ya suscritos con `409`. Endpoint público.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewsletterSubscribeRequest'
+      responses:
+        '201':
+          description: Suscripción registrada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NewsletterSubscribeResponse'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /api/v1/cart:
+    get:
+      tags: [Cart]
+      operationId: getCart
+      summary: Obtener el carrito actual
+      description: >-
+        Devuelve el carrito del usuario autenticado (`BearerAuth`) o del invitado identificado
+        por `X-Cart-Session` / cookie `cart_session`. Incluye totales calculados siempre en
+        el servidor en centavos y contador de unidades para el header.
+      security:
+        - BearerAuth: []
+        - CartSessionHeader: []
+        - CartSessionCookie: []
+        - {}
+      responses:
+        '200':
+          description: Estado actual del carrito (vacío si no tiene ítems).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CartResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/v1/cart/items:
+    post:
+      tags: [Cart]
+      operationId: addCartItem
+      summary: Agregar una variante al carrito
+      description: >-
+        Agrega una variante al carrito del usuario o invitado. Si la variante ya existe en el
+        carrito, suma la cantidad en lugar de duplicar la línea. Valida que la cantidad total
+        no supere el stock disponible.
+      security:
+        - BearerAuth: []
+        - CartSessionHeader: []
+        - CartSessionCookie: []
+        - {}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddCartItemRequest'
+      responses:
+        '201':
+          description: Ítem agregado y carrito recalculado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CartResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /api/v1/cart/items/{itemId}:
+    patch:
+      tags: [Cart]
+      operationId: updateCartItem
+      summary: Actualizar la cantidad de un ítem del carrito
+      description: >-
+        Actualiza la cantidad de un ítem perteneciente al carrito actual. Si `quantity` es `0`,
+        elimina la línea. Valida stock disponible.
+      security:
+        - BearerAuth: []
+        - CartSessionHeader: []
+        - CartSessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CartItemIdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateCartItemRequest'
+      responses:
+        '200':
+          description: Carrito actualizado con totales recalculados.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CartResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+    delete:
+      tags: [Cart]
+      operationId: removeCartItem
+      summary: Eliminar un ítem del carrito
+      description: Elimina la línea indicada del carrito actual y recalcula los totales.
+      security:
+        - BearerAuth: []
+        - CartSessionHeader: []
+        - CartSessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CartItemIdParam'
+      responses:
+        '200':
+          description: Carrito actualizado tras eliminar el ítem.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CartResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/cart/coupon:
+    post:
+      tags: [Cart]
+      operationId: applyCartCoupon
+      summary: Aplicar un cupón de descuento al carrito
+      description: >-
+        Valida que el cupón exista, esté vigente y que el subtotal del carrito cumpla el
+        mínimo de compra requerido. Recalcula descuento y total en el servidor.
+      security:
+        - BearerAuth: []
+        - CartSessionHeader: []
+        - CartSessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApplyCouponRequest'
+      responses:
+        '200':
+          description: Cupón aplicado y carrito recalculado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CartResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+    delete:
+      tags: [Cart]
+      operationId: removeCartCoupon
+      summary: Quitar el cupón aplicado al carrito
+      description: Elimina el cupón activo del carrito y recalcula los totales.
+      security:
+        - BearerAuth: []
+        - CartSessionHeader: []
+        - CartSessionCookie: []
+      responses:
+        '200':
+          description: Carrito recalculado sin cupón.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CartResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/v1/orders:
+    post:
+      tags: [Orders]
+      operationId: createOrder
+      summary: Confirmar checkout y crear un pedido
+      description: >-
+        Crea `order` y `order_items` con los precios vigentes en el servidor, descuenta el
+        stock en una única transacción, vacía el carrito y emite el evento `OrderPlaced`.
+        Si el carrito está vacío o falta algún campo requerido devuelve `422`. Si alguna
+        variante ya no tiene stock suficiente devuelve `409` indicando qué producto falló.
+      security:
+        - BearerAuth: []
+        - CartSessionHeader: []
+        - CartSessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateOrderRequest'
+      responses:
+        '201':
+          description: Pedido creado exitosamente.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: Stock insuficiente para uno o más productos del carrito.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InsufficientStockErrorResponse'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+    get:
+      tags: [Orders]
+      operationId: listOrders
+      summary: Listar pedidos del cliente autenticado
+      description: >-
+        Requiere sesión válida (`BearerAuth`). Un usuario con rol `customer` solo ve sus
+        propios pedidos; un usuario con rol `admin` puede consultar el listado completo.
+      x-roles: [customer, admin]
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/LimitParam'
+      responses:
+        '200':
+          description: Lista paginada de pedidos.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedOrdersResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/v1/orders/{orderId}:
+    get:
+      tags: [Orders]
+      operationId: getOrderById
+      summary: Obtener detalle de un pedido
+      description: >-
+        Requiere sesión válida (`BearerAuth`). Solo accesible para el cliente propietario
+        del pedido (`customer`) o un administrador (`admin`).
+      x-roles: [customer, admin]
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          description: Identificador único del pedido.
+          schema:
+            type: integer
+            minimum: 1
+            example: 42
+      responses:
+        '200':
+          description: Detalle completo del pedido.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/auth/register:
+    post:
+      tags: [Auth]
+      operationId: registerUser
+      summary: Registrar un nuevo cliente
+      description: >-
+        Crea una cuenta de cliente validando nombre, correo único, contraseña de al menos 8
+        caracteres y confirmación. Devuelve `accessToken` JWT en el cuerpo y establece la
+        cookie httpOnly `refresh_token`. Si existe sesión de carrito de invitado, la fusiona.
+        Endpoint público.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '201':
+          description: Usuario registrado e inicio de sesión emitido.
+          headers:
+            Set-Cookie:
+              description: Cookie httpOnly `refresh_token` (`HttpOnly; Secure; SameSite=Lax; Path=/api/v1/auth`).
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /api/v1/auth/login:
+    post:
+      tags: [Auth]
+      operationId: loginUser
+      summary: Iniciar sesión con correo y contraseña
+      description: >-
+        Autentica al usuario y devuelve `accessToken` JWT en el cuerpo más la cookie httpOnly
+        `refresh_token`. Si el cliente envía `X-Cart-Session` o cookie `cart_session`, fusiona
+        el carrito de invitado con el del usuario. Credenciales inválidas devuelven `401`.
+        Endpoint público.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Inicio de sesión exitoso.
+          headers:
+            Set-Cookie:
+              description: Cookie httpOnly `refresh_token` (`HttpOnly; Secure; SameSite=Lax; Path=/api/v1/auth`).
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /api/v1/auth/refresh:
+    post:
+      tags: [Auth]
+      operationId: refreshAuthToken
+      summary: Renovar el access token usando la cookie httpOnly de refresh
+      description: >-
+        Lee la cookie httpOnly `refresh_token`, rota la sesión y devuelve un nuevo `accessToken`.
+      security:
+        - RefreshCookie: []
+      responses:
+        '200':
+          description: Nuevo access token emitido.
+          headers:
+            Set-Cookie:
+              description: Nueva cookie httpOnly `refresh_token` rotada.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/v1/auth/logout:
+    post:
+      tags: [Auth]
+      operationId: logoutUser
+      summary: Cerrar sesión del usuario autenticado
+      description: >-
+        Requiere sesión válida (`BearerAuth`). Revoca el refresh token activo y limpia la
+        cookie `refresh_token`.
+      x-roles: [customer, admin]
+      security:
+        - BearerAuth: []
+      responses:
+        '204':
+          description: Sesión cerrada correctamente.
+          headers:
+            Set-Cookie:
+              description: Limpia la cookie `refresh_token` (`Max-Age=0`).
+              schema:
+                type: string
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/v1/auth/me:
+    get:
+      tags: [Auth]
+      operationId: getCurrentUser
+      summary: Obtener perfil del usuario autenticado
+      description: >-
+        Requiere sesión válida (`BearerAuth`). Devuelve los datos básicos y el rol
+        (`customer` o `admin`) del usuario actual.
+      x-roles: [customer, admin]
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Perfil del usuario autenticado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthUser'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: 'Access token JWT enviado en el header `Authorization: Bearer <token>`.'
+    RefreshCookie:
+      type: apiKey
+      in: cookie
+      name: refresh_token
+      description: Cookie httpOnly con el refresh token para renovar el access token.
+    CartSessionHeader:
+      type: apiKey
+      in: header
+      name: X-Cart-Session
+      description: Identificador opaco de sesión para el carrito de un cliente invitado.
+    CartSessionCookie:
+      type: apiKey
+      in: cookie
+      name: cart_session
+      description: Cookie alternativa con el identificador de sesión de carrito de invitado.
+
+  parameters:
+    PageParam:
+      name: page
+      in: query
+      required: false
+      description: Número de página (1-indexado).
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+        example: 1
+    LimitParam:
+      name: limit
+      in: query
+      required: false
+      description: Cantidad de elementos por página (12 por defecto, máximo 48).
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 48
+        default: 12
+        example: 12
+    CartItemIdParam:
+      name: itemId
+      in: path
+      required: true
+      description: Identificador único del ítem en el carrito.
+      schema:
+        type: integer
+        minimum: 1
+        example: 7
+
+  responses:
+    Unauthorized:
+      description: Sin sesión o credenciales/token inválidos.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            statusCode: 401
+            error: Unauthorized
+            message: Las credenciales no coinciden con nuestros registros.
+    Forbidden:
+      description: El usuario autenticado no tiene permisos para acceder al recurso.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            statusCode: 403
+            error: Forbidden
+            message: No tienes permisos para realizar esta acción.
+    NotFound:
+      description: Recurso no encontrado o no visible.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            statusCode: 404
+            error: Not Found
+            message: El recurso solicitado no existe.
+    Conflict:
+      description: Conflicto por duplicidad o estado incompatible del recurso.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            statusCode: 409
+            error: Conflict
+            message: Este correo ya está registrado.
+    ValidationError:
+      description: Error de validación de entrada con mensajes agrupados por campo.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ValidationErrorResponse'
+          example:
+            statusCode: 422
+            message: Validation failed
+            errors:
+              precio_min:
+                - precio_min no puede ser mayor que precio_max
+    TooManyRequests:
+      description: Límite de solicitudes excedido.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            statusCode: 429
+            error: Too Many Requests
+            message: Demasiadas solicitudes. Intenta nuevamente más tarde.
+    InternalServerError:
+      description: Error interno inesperado del servidor.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            statusCode: 500
+            error: Internal Server Error
+            message: Ocurrió un error inesperado.
+
+  schemas:
+    HealthResponse:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [ok]
+          example: ok
+
+    ErrorResponse:
+      type: object
+      required: [statusCode, error, message]
+      properties:
+        statusCode:
+          type: integer
+          example: 404
+        error:
+          type: string
+          example: Not Found
+        message:
+          type: string
+          example: El recurso solicitado no existe.
+
+    ValidationErrorResponse:
+      type: object
+      required: [statusCode, message, errors]
+      properties:
+        statusCode:
+          type: integer
+          enum: [422]
+          example: 422
+        message:
+          type: string
+          example: Validation failed
+        errors:
+          type: object
+          description: Mapa de nombre de campo a lista de mensajes de validación (compatible con `ZodError.flatten().fieldErrors`).
+          additionalProperties:
+            type: array
+            items:
+              type: string
+          example:
+            precio_min:
+              - precio_min no puede ser mayor que precio_max
+
+    InsufficientStockErrorResponse:
+      type: object
+      required: [statusCode, error, message, items]
+      properties:
+        statusCode:
+          type: integer
+          enum: [409]
+          example: 409
+        error:
+          type: string
+          example: Conflict
+        message:
+          type: string
+          example: Stock insuficiente para completar el pedido.
+        items:
+          type: array
+          items:
+            type: object
+            required: [variantId, sku, productName, requested, available]
+            properties:
+              variantId:
+                type: integer
+                example: 14
+              sku:
+                type: string
+                example: DOG-CROQ-3KG
+              productName:
+                type: string
+                example: Croquetas Perro Adulto
+              requested:
+                type: integer
+                minimum: 1
+                example: 3
+              available:
+                type: integer
+                minimum: 0
+                example: 1
+
+    PaginationMeta:
+      type: object
+      required: [page, limit, total, totalPages]
+      properties:
+        page:
+          type: integer
+          minimum: 1
+          example: 1
+        limit:
+          type: integer
+          minimum: 1
+          example: 12
+        total:
+          type: integer
+          minimum: 0
+          example: 30
+        totalPages:
+          type: integer
+          minimum: 0
+          example: 3
+
+    PetType:
+      type: object
+      required: [id, name, slug, active]
+      properties:
+        id:
+          type: integer
+          example: 1
+        name:
+          type: string
+          example: Perros
+        slug:
+          type: string
+          example: perro
+        active:
+          type: boolean
+          example: true
+
+    Category:
+      type: object
+      required: [id, name, slug, petTypeId]
+      properties:
+        id:
+          type: integer
+          example: 10
+        name:
+          type: string
+          example: Alimento Seco
+        slug:
+          type: string
+          example: alimento-seco
+        petTypeId:
+          type: integer
+          example: 1
+        petType:
+          $ref: '#/components/schemas/PetType'
+
+    Brand:
+      type: object
+      required: [id, name, slug]
+      properties:
+        id:
+          type: integer
+          example: 3
+        name:
+          type: string
+          example: PetChoice
+        slug:
+          type: string
+          example: petchoice
+
+    ProductImage:
+      type: object
+      required: [id, url, position]
+      properties:
+        id:
+          type: integer
+          example: 101
+        url:
+          type: string
+          format: uri
+          example: https://cdn.petshop.local/products/croquetas-3kg.jpg
+        alt:
+          type: [string, 'null']
+          example: Bolsa de croquetas adulto 3 kg
+        position:
+          type: integer
+          minimum: 0
+          example: 0
+
+    ProductVariant:
+      type: object
+      required: [id, presentation, sku, price, previousPrice, discountPercent, stock]
+      properties:
+        id:
+          type: integer
+          example: 25
+        presentation:
+          type: string
+          example: 3 kg
+        sku:
+          type: string
+          example: DOG-CROQ-3KG
+        price:
+          type: integer
+          minimum: 0
+          description: Precio actual en centavos.
+          example: 5490
+        previousPrice:
+          type: [integer, 'null']
+          minimum: 0
+          description: Precio anterior en centavos (si está en oferta).
+          example: 6490
+        discountPercent:
+          type: integer
+          minimum: 0
+          maximum: 100
+          description: Porcentaje de descuento calculado en el servidor (`round((1 - price / previousPrice) * 100)`).
+          example: 15
+        stock:
+          type: integer
+          minimum: 0
+          example: 12
+
+    ProductSummary:
+      type: object
+      required:
+        - id
+        - name
+        - slug
+        - rating
+        - active
+        - brand
+        - category
+        - petType
+        - price
+        - previousPrice
+        - discountPercent
+        - inStock
+        - primaryImage
+      properties:
+        id:
+          type: integer
+          example: 100
+        name:
+          type: string
+          example: Croquetas Perro Adulto
+        slug:
+          type: string
+          example: croquetas-perro-adulto-3kg
+        rating:
+          type: integer
+          minimum: 0
+          maximum: 500
+          description: Calificación promedio en centésimas (ej. `480` = 4.80).
+          example: 480
+        active:
+          type: boolean
+          example: true
+        brand:
+          $ref: '#/components/schemas/Brand'
+        category:
+          $ref: '#/components/schemas/Category'
+        petType:
+          $ref: '#/components/schemas/PetType'
+        price:
+          type: integer
+          minimum: 0
+          description: Precio mínimo de variante en centavos.
+          example: 5490
+        previousPrice:
+          type: [integer, 'null']
+          minimum: 0
+          description: Precio anterior en centavos de la variante destacada.
+          example: 6490
+        discountPercent:
+          type: integer
+          minimum: 0
+          maximum: 100
+          example: 15
+        inStock:
+          type: boolean
+          example: true
+        primaryImage:
+          oneOf:
+            - $ref: '#/components/schemas/ProductImage'
+            - type: 'null'
+
+    PaginatedProductsResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProductSummary'
+        meta:
+          $ref: '#/components/schemas/PaginationMeta'
+
+    ProductDetailResponse:
+      type: object
+      required:
+        - id
+        - name
+        - slug
+        - description
+        - rating
+        - active
+        - brand
+        - category
+        - petType
+        - variants
+        - images
+        - related
+      properties:
+        id:
+          type: integer
+          example: 100
+        name:
+          type: string
+          example: Croquetas Perro Adulto
+        slug:
+          type: string
+          example: croquetas-perro-adulto-3kg
+        description:
+          type: [string, 'null']
+          example: Alimento balanceado con proteína de pollo y omega 3.
+        rating:
+          type: integer
+          minimum: 0
+          maximum: 500
+          example: 480
+        active:
+          type: boolean
+          example: true
+        brand:
+          $ref: '#/components/schemas/Brand'
+        category:
+          $ref: '#/components/schemas/Category'
+        petType:
+          $ref: '#/components/schemas/PetType'
+        variants:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProductVariant'
+        images:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProductImage'
+        related:
+          type: array
+          description: Productos activos relacionados de la misma categoría (excluyendo el actual).
+          items:
+            $ref: '#/components/schemas/ProductSummary'
+
+    NewsletterSubscribeRequest:
+      type: object
+      required: [email]
+      properties:
+        email:
+          type: string
+          format: email
+          example: cliente@petshop.local
+
+    NewsletterSubscribeResponse:
+      type: object
+      required: [email, subscribedAt]
+      properties:
+        email:
+          type: string
+          format: email
+          example: cliente@petshop.local
+        subscribedAt:
+          type: string
+          format: date-time
+          example: '2026-12-15T06:00:00Z'
+
+    CartItem:
+      type: object
+      required:
+        - id
+        - variantId
+        - productId
+        - productName
+        - productSlug
+        - presentation
+        - sku
+        - unitPrice
+        - quantity
+        - lineTotal
+        - availableStock
+        - imageUrl
+      properties:
+        id:
+          type: integer
+          example: 7
+        variantId:
+          type: integer
+          example: 25
+        productId:
+          type: integer
+          example: 100
+        productName:
+          type: string
+          example: Croquetas Perro Adulto
+        productSlug:
+          type: string
+          example: croquetas-perro-adulto-3kg
+        presentation:
+          type: string
+          example: 3 kg
+        sku:
+          type: string
+          example: DOG-CROQ-3KG
+        unitPrice:
+          type: integer
+          minimum: 0
+          description: Precio unitario en centavos.
+          example: 5490
+        quantity:
+          type: integer
+          minimum: 1
+          example: 2
+        lineTotal:
+          type: integer
+          minimum: 0
+          description: Subtotal de la línea (`unitPrice * quantity`) en centavos.
+          example: 10980
+        availableStock:
+          type: integer
+          minimum: 0
+          example: 12
+        imageUrl:
+          type: [string, 'null']
+          format: uri
+          example: https://cdn.petshop.local/products/croquetas-3kg.jpg
+
+    AppliedCoupon:
+      type: object
+      required: [code, type, value, minPurchase, discountAmount]
+      properties:
+        code:
+          type: string
+          example: BIENVENIDA10
+        type:
+          type: string
+          enum: [percent, fixed]
+          example: percent
+        value:
+          type: integer
+          minimum: 1
+          description: Porcentaje (1-100) si `type=percent` o monto en centavos si `type=fixed`.
+          example: 10
+        minPurchase:
+          type: integer
+          minimum: 0
+          description: Mínimo de compra en centavos.
+          example: 5000
+        discountAmount:
+          type: integer
+          minimum: 0
+          description: Descuento efectivamente aplicado en centavos.
+          example: 1098
+
+    CartResponse:
+      type: object
+      required:
+        - id
+        - items
+        - itemCount
+        - subtotal
+        - discount
+        - shipping
+        - freeShippingThreshold
+        - total
+        - coupon
+      properties:
+        id:
+          type: integer
+          example: 12
+        sessionId:
+          type: [string, 'null']
+          description: Identificador de sesión para invitados (devuelto para persistir en `X-Cart-Session`).
+          example: cs_01JFX9A8M2K3
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CartItem'
+        itemCount:
+          type: integer
+          minimum: 0
+          description: Suma total de unidades en el carrito.
+          example: 2
+        subtotal:
+          type: integer
+          minimum: 0
+          description: Suma de `unitPrice * quantity` en centavos.
+          example: 10980
+        discount:
+          type: integer
+          minimum: 0
+          description: Descuento aplicado por cupón en centavos.
+          example: 1098
+        shipping:
+          type: integer
+          minimum: 0
+          description: Costo de envío en centavos (0 si el subtotal supera `freeShippingThreshold`).
+          example: 0
+        freeShippingThreshold:
+          type: integer
+          minimum: 0
+          description: Monto mínimo en centavos para envío gratis.
+          example: 10000
+        total:
+          type: integer
+          minimum: 0
+          description: Total final (`subtotal - discount + shipping`) en centavos.
+          example: 9882
+        coupon:
+          oneOf:
+            - $ref: '#/components/schemas/AppliedCoupon'
+            - type: 'null'
+
+    AddCartItemRequest:
+      type: object
+      required: [variantId, quantity]
+      properties:
+        variantId:
+          type: integer
+          minimum: 1
+          example: 25
+        quantity:
+          type: integer
+          minimum: 1
+          example: 1
+
+    UpdateCartItemRequest:
+      type: object
+      required: [quantity]
+      properties:
+        quantity:
+          type: integer
+          minimum: 0
+          description: Nueva cantidad (`0` elimina la línea del carrito).
+          example: 2
+
+    ApplyCouponRequest:
+      type: object
+      required: [code]
+      properties:
+        code:
+          type: string
+          minLength: 1
+          maxLength: 50
+          example: BIENVENIDA10
+
+    ShippingAddress:
+      type: object
+      required: [firstName, lastName, email, phone, city, address]
+      properties:
+        firstName:
+          type: string
+          minLength: 1
+          maxLength: 80
+          example: Ana
+        lastName:
+          type: string
+          minLength: 1
+          maxLength: 80
+          example: Pérez
+        email:
+          type: string
+          format: email
+          example: ana@petshop.local
+        phone:
+          type: string
+          minLength: 6
+          maxLength: 30
+          example: '+591 70000000'
+        city:
+          type: string
+          minLength: 1
+          maxLength: 80
+          example: La Paz
+        address:
+          type: string
+          minLength: 3
+          maxLength: 200
+          example: Av. Arce 1234
+        references:
+          type: [string, 'null']
+          maxLength: 200
+          example: Edificio central, piso 3
+
+    CreateOrderRequest:
+      type: object
+      required: [shippingAddress, paymentMethod, acceptTerms]
+      properties:
+        shippingAddress:
+          $ref: '#/components/schemas/ShippingAddress'
+        paymentMethod:
+          type: string
+          enum: [card, qr, transfer, cash_on_delivery]
+          example: qr
+        acceptTerms:
+          type: boolean
+          enum: [true]
+          example: true
+
+    OrderItem:
+      type: object
+      required: [id, variantId, productName, presentation, sku, unitPrice, quantity, lineTotal]
+      properties:
+        id:
+          type: integer
+          example: 301
+        variantId:
+          type: integer
+          example: 25
+        productName:
+          type: string
+          example: Croquetas Perro Adulto
+        presentation:
+          type: string
+          example: 3 kg
+        sku:
+          type: string
+          example: DOG-CROQ-3KG
+        unitPrice:
+          type: integer
+          minimum: 0
+          description: Precio unitario congelado al momento de la compra en centavos.
+          example: 5490
+        quantity:
+          type: integer
+          minimum: 1
+          example: 2
+        lineTotal:
+          type: integer
+          minimum: 0
+          description: Subtotal de la línea en centavos.
+          example: 10980
+
+    OrderResponse:
+      type: object
+      required:
+        - id
+        - orderNumber
+        - status
+        - paymentMethod
+        - shippingAddress
+        - items
+        - subtotal
+        - discount
+        - shipping
+        - total
+        - createdAt
+      properties:
+        id:
+          type: integer
+          example: 42
+        orderNumber:
+          type: string
+          example: PS-2026-000042
+        status:
+          type: string
+          enum: [pending, confirmed, preparing, shipped, delivered, cancelled]
+          example: confirmed
+        paymentMethod:
+          type: string
+          enum: [card, qr, transfer, cash_on_delivery]
+          example: qr
+        shippingAddress:
+          $ref: '#/components/schemas/ShippingAddress'
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderItem'
+        subtotal:
+          type: integer
+          minimum: 0
+          example: 10980
+        discount:
+          type: integer
+          minimum: 0
+          example: 1098
+        shipping:
+          type: integer
+          minimum: 0
+          example: 0
+        total:
+          type: integer
+          minimum: 0
+          example: 9882
+        createdAt:
+          type: string
+          format: date-time
+          example: '2026-12-15T06:15:00Z'
+
+    PaginatedOrdersResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderResponse'
+        meta:
+          $ref: '#/components/schemas/PaginationMeta'
+
+    RegisterRequest:
+      type: object
+      required: [name, email, password, passwordConfirmation]
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 100
+          example: Ana Pérez
+        email:
+          type: string
+          format: email
+          example: ana@petshop.local
+        password:
+          type: string
+          format: password
+          minLength: 8
+          example: Secret123!
+        passwordConfirmation:
+          type: string
+          format: password
+          minLength: 8
+          example: Secret123!
+
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+          example: ana@petshop.local
+        password:
+          type: string
+          format: password
+          minLength: 1
+          example: Secret123!
+
+    AuthUser:
+      type: object
+      required: [id, name, email, role]
+      properties:
+        id:
+          type: integer
+          example: 5
+        name:
+          type: string
+          example: Ana Pérez
+        email:
+          type: string
+          format: email
+          example: ana@petshop.local
+        role:
+          type: string
+          enum: [customer, admin]
+          example: customer
+
+    AuthResponse:
+      type: object
+      required: [accessToken, expiresIn, user]
+      properties:
+        accessToken:
+          type: string
+          description: JWT de acceso de corta duración.
+          example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+        expiresIn:
+          type: integer
+          minimum: 1
+          description: Tiempo de expiración del `accessToken` en segundos.
+          example: 900
+        user:
+          $ref: '#/components/schemas/AuthUser'
