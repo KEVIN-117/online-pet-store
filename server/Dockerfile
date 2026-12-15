@@ -8,7 +8,7 @@ RUN bun install --frozen-lockfile
 
 COPY . .
 
-RUN bunx prisma generate
+RUN bunx prisma contract emit
 
 RUN bun run build
 

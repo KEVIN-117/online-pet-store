@@ -1,17 +1,15 @@
 import { Module } from '@nestjs/common';
+import { ServeStaticModule } from '@nestjs/serve-static';
+import { join } from 'path';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { PrismaModule } from './app/core/prisma/prisma.module';
-import { UserModule } from './app/module/user/user.module';
-import { PostModule } from './app/module/post/post.module';
-import { ServeStaticModule } from '@nestjs/serve-static';
-import { join } from 'path';
+import { ProductsModule } from './modules/products/products.module';
 
 @Module({
   imports: [
-    UserModule,
-    PostModule,
     PrismaModule,
+    ProductsModule,
     ServeStaticModule.forRoot({
       rootPath: join(__dirname, '..', 'public'),
     }),
