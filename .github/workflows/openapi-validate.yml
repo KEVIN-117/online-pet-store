@@ -1,0 +1,35 @@
+name: OpenAPI Validate
+
+on:
+  pull_request:
+    paths:
+      - 'docs/api/**'
+      - '.github/workflows/openapi-validate.yml'
+  push:
+    branches:
+      - main
+    paths:
+      - 'docs/api/**'
+      - '.github/workflows/openapi-validate.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: openapi-validate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  openapi-lint:
+    name: Validate OpenAPI contract
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Lint OpenAPI contract
+        run: bunx @redocly/cli lint docs/api/openapi.yaml

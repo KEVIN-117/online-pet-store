@@ -69,8 +69,23 @@ bun run test -- src/app.controller.spec.ts
 bun run build
 ```
 
+## Contrato de API (OpenAPI)
+
+El contrato v1 entre `client/` y `server/` está versionado en [docs/api/openapi.yaml](docs/api/openapi.yaml) (OpenAPI 3.1):
+
+- Todos los importes monetarios se representan como enteros en centavos (`integer`).
+- Los errores de validación responden HTTP `422` con errores agrupados por campo (`ValidationErrorResponse`).
+- Autenticación con JWT Bearer (`accessToken`), cookie `httpOnly` (`refresh_token`) y sesión de carrito invitado (`X-Cart-Session` / `cart_session`).
+
+Para validarlo localmente (el mismo check que corre en CI):
+
+```bash
+bunx @redocly/cli lint docs/api/openapi.yaml
+```
+
 ## Documentación y flujo de agentes
 
+- **Contrato OpenAPI v1:** [docs/api/openapi.yaml](docs/api/openapi.yaml).
 - **Guías y estándares:** [CLAUDE.md](CLAUDE.md) y [AGENTS.md](AGENTS.md).
 - **Diseño y criterios UI/UX:** [docs/design/ui-ux-spec.md](docs/design/ui-ux-spec.md), [docs/design/tokens.json](docs/design/tokens.json) y [docs/design/prototype/](docs/design/prototype/).
 - **Specs por issue:** [docs/spec-template.md](docs/spec-template.md).
