@@ -1,0 +1,20 @@
+import { INestApplication, ValidationPipe } from '@nestjs/common';
+import { configureApp } from './app.setup';
+
+describe('configureApp', () => {
+  it('enables shutdown hooks, global prefix excluding health, and validation pipe', () => {
+    const app = {
+      useGlobalPipes: jest.fn(),
+      setGlobalPrefix: jest.fn(),
+      enableShutdownHooks: jest.fn(),
+    } as unknown as INestApplication;
+
+    configureApp(app);
+
+    expect(app.useGlobalPipes).toHaveBeenCalledWith(expect.any(ValidationPipe));
+    expect(app.setGlobalPrefix).toHaveBeenCalledWith('api', {
+      exclude: ['health'],
+    });
+    expect(app.enableShutdownHooks).toHaveBeenCalledTimes(1);
+  });
+});

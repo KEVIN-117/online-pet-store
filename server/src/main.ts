@@ -1,18 +1,14 @@
 import { NestFactory } from '@nestjs/core';
-import { Logger, ValidationPipe } from '@nestjs/common';
+import { Logger } from '@nestjs/common';
 import { AppModule } from './app.module';
+import { configureApp } from './app.setup';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { envs } from './config/envs';
 
 async function bootstrap() {
   const logger = new Logger('bootstrap');
   const app = await NestFactory.create(AppModule);
-  app.useGlobalPipes(
-    new ValidationPipe({
-      whitelist: true,
-      forbidNonWhitelisted: true,
-    }),
-  );
+
   const config = new DocumentBuilder()
     .setTitle('Api Documentation')
     .setDescription('The API description')
@@ -28,8 +24,8 @@ async function bootstrap() {
   const documentFactory = () => SwaggerModule.createDocument(app, config);
   SwaggerModule.setup('doc', app, documentFactory);
 
-  app.setGlobalPrefix('api', { exclude: ['health'] });
-  // log api url
+  configureApp(app);
+
   logger.log(`Api documentation on http://localhost:${envs.PORT}/doc`);
   const { PORT } = envs;
   await app.listen(PORT ?? 3000);
