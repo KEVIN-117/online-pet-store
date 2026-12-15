@@ -969,7 +969,7 @@ components:
 
     ProductVariant:
       type: object
-      required: [id, presentation, sku, price, previousPrice, discountPercent, stock]
+      required: [id, presentation, sku, price, previousPrice, discountPercent, stock, disponible]
       properties:
         id:
           type: integer
@@ -1000,6 +1000,10 @@ components:
           type: integer
           minimum: 0
           example: 12
+        disponible:
+          type: boolean
+          description: Indica si la variante tiene stock disponible (`stock > 0`).
+          example: true
 
     ProductSummary:
       type: object

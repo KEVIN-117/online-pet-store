@@ -41,9 +41,13 @@ function makeRecord(
 describe('GET /api/v1/products (e2e)', () => {
   let app: INestApplication;
   const findActiveCatalogProductsMock = jest.fn();
+  const findActiveProductBySlugMock = jest.fn();
+  const findActiveRelatedProductsMock = jest.fn();
 
   beforeEach(async () => {
     findActiveCatalogProductsMock.mockReset();
+    findActiveProductBySlugMock.mockReset();
+    findActiveRelatedProductsMock.mockReset();
 
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
@@ -53,6 +57,8 @@ describe('GET /api/v1/products (e2e)', () => {
       .overrideProvider(ProductsDao)
       .useValue({
         findActiveCatalogProducts: findActiveCatalogProductsMock,
+        findActiveProductBySlug: findActiveProductBySlugMock,
+        findActiveRelatedProducts: findActiveRelatedProductsMock,
         createVariant: jest.fn(),
       })
       .compile();
@@ -211,6 +217,93 @@ describe('GET /api/v1/products (e2e)', () => {
       limit: 12,
       total: 30,
       totalPages: 3,
+    });
+  });
+
+  describe('GET /api/v1/products/:slug (SRV-004)', () => {
+    it('C1: responde 404 cuando el producto no existe o está inactivo', async () => {
+      findActiveProductBySlugMock.mockResolvedValueOnce(null);
+
+      await request(app.getHttpServer())
+        .get('/api/v1/products/no-existe')
+        .expect(404);
+
+      findActiveProductBySlugMock.mockResolvedValueOnce(
+        makeRecord({ id: 50, slug: 'inactivo', active: false }),
+      );
+
+      await request(app.getHttpServer())
+        .get('/api/v1/products/inactivo')
+        .expect(404);
+    });
+
+    it('C2 y C3: devuelve variantes con stock 0 -> disponible: false y hasta 4 relacionados de la misma categoría sin incluirse', async () => {
+      const target = makeRecord({
+        id: 1,
+        slug: 'croquetas-perro',
+        category: { id: 5, name: 'Alimento', slug: 'alimento', petTypeId: 1 },
+        variants: [
+          {
+            id: 11,
+            presentation: '3 kg',
+            sku: 'PERRO-3KG',
+            price: 5490,
+            previousPrice: 6490,
+            stock: 8,
+          },
+          {
+            id: 12,
+            presentation: '10 kg',
+            sku: 'PERRO-10KG',
+            price: 12990,
+            previousPrice: null,
+            stock: 0,
+          },
+        ],
+      });
+
+      findActiveProductBySlugMock.mockResolvedValueOnce(target);
+      findActiveRelatedProductsMock.mockResolvedValueOnce([
+        makeRecord({
+          id: 2,
+          category: { id: 5, name: 'Alimento', slug: 'alimento', petTypeId: 1 },
+        }),
+        makeRecord({
+          id: 3,
+          category: { id: 5, name: 'Alimento', slug: 'alimento', petTypeId: 1 },
+        }),
+      ]);
+
+      const res = await request(app.getHttpServer())
+        .get('/api/v1/products/croquetas-perro')
+        .expect(200);
+
+      expect(res.body.id).toBe(1);
+      expect(res.body.variants).toEqual([
+        expect.objectContaining({
+          sku: 'PERRO-3KG',
+          price: 5490,
+          previousPrice: 6490,
+          discountPercent: 15,
+          stock: 8,
+          disponible: true,
+        }),
+        expect.objectContaining({
+          sku: 'PERRO-10KG',
+          price: 12990,
+          previousPrice: null,
+          discountPercent: 0,
+          stock: 0,
+          disponible: false,
+        }),
+      ]);
+      expect(res.body.related.map((p: { id: number }) => p.id)).toEqual([2, 3]);
+      expect(
+        res.body.related.every(
+          (p: { id: number; category: { id: number } }) =>
+            p.category.id === 5 && p.id !== 1,
+        ),
+      ).toBe(true);
     });
   });
 });
