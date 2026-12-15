@@ -28,7 +28,7 @@ async function bootstrap() {
   const documentFactory = () => SwaggerModule.createDocument(app, config);
   SwaggerModule.setup('doc', app, documentFactory);
 
-  app.setGlobalPrefix('api');
+  app.setGlobalPrefix('api', { exclude: ['health'] });
   // log api url
   logger.log(`Api documentation on http://localhost:${envs.PORT}/doc`);
   const { PORT } = envs;

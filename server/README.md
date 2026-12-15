@@ -1,8 +1,10 @@
-# PetShop Server (Prototipo NestJS heredado)
+# PetShop Server
 
-> **Nota:** este directorio contiene el prototipo inicial en **NestJS + Prisma** (gestionado con **Bun**). El backend definitivo se implementará en **Go 1.27+ con [Laravel Go](https://laravel.com/go)** dentro del milestone **Server** (`SRV-*`). No agregues funcionalidad nueva sobre este servidor heredado.
+API backend de **PetShop** construida con **NestJS 11** (Express 5), **Prisma 5** (PostgreSQL) y gestionada con **Bun**.
 
-## Instalación y ejecución (prototipo actual)
+> Plan de evolución a NestJS 12 (`SRV-013`) y estructura objetivo de módulos: [../docs/adr/0002-migracion-nestjs-12.md](../docs/adr/0002-migracion-nestjs-12.md).
+
+## Instalación y ejecución
 
 ```bash
 bun install
@@ -16,6 +18,17 @@ bun run build
 bun run start:prod
 ```
 
-## Referencias
+## Verificación y tests
 
-- Estándares de backend (Laravel Go) y flujo de trabajo: [../CLAUDE.md](../CLAUDE.md) y [../AGENTS.md](../AGENTS.md).
+```bash
+bunx tsc --noEmit
+bun run lint
+bun run test -- src/app.controller.spec.ts
+bun run test:e2e -- test/app.e2e-spec.ts
+```
+
+## Endpoints base
+
+- `GET /health` → `{ "status": "ok" }`
+- `GET /doc` → Documentación OpenAPI (Swagger)
+- Prefijo global de API: `/api`

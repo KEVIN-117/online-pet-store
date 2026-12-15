@@ -1,7 +1,6 @@
 import { Module } from '@nestjs/common';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
-import { PrismaService } from './app/core/prisma/prisma.service';
 import { PrismaModule } from './app/core/prisma/prisma.module';
 import { UserModule } from './app/module/user/user.module';
 import { PostModule } from './app/module/post/post.module';
@@ -18,6 +17,6 @@ import { join } from 'path';
     }),
   ],
   controllers: [AppController],
-  providers: [AppService, PrismaService],
+  providers: [AppService],
 })
 export class AppModule {}
