@@ -1,4 +1,4 @@
-import { ConflictException } from '@nestjs/common';
+import { ConflictException, NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { CatalogProductRecord, ProductsDao } from './dao/products.dao';
 import { ProductsService } from './products.service';
@@ -36,14 +36,20 @@ describe('ProductsService', () => {
   let service: ProductsService;
   const createVariantMock = jest.fn();
   const findActiveCatalogProductsMock = jest.fn();
+  const findActiveProductBySlugMock = jest.fn();
+  const findActiveRelatedProductsMock = jest.fn();
 
   beforeEach(async () => {
     createVariantMock.mockReset();
     findActiveCatalogProductsMock.mockReset();
+    findActiveProductBySlugMock.mockReset();
+    findActiveRelatedProductsMock.mockReset();
 
     const daoMock = {
       createVariant: createVariantMock,
       findActiveCatalogProducts: findActiveCatalogProductsMock,
+      findActiveProductBySlug: findActiveProductBySlugMock,
+      findActiveRelatedProducts: findActiveRelatedProductsMock,
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -338,6 +344,98 @@ describe('ProductsService', () => {
         total: 30,
         totalPages: 3,
       });
+    });
+  });
+
+  describe('getProductDetailBySlug', () => {
+    it('lanza NotFoundException (404) cuando el producto no existe o está inactivo', async () => {
+      findActiveProductBySlugMock.mockResolvedValueOnce(null);
+      await expect(
+        service.getProductDetailBySlug('inexistente'),
+      ).rejects.toThrow(NotFoundException);
+
+      findActiveProductBySlugMock.mockResolvedValueOnce(
+        makeProduct({ id: 9, slug: 'oculto', active: false }),
+      );
+      await expect(service.getProductDetailBySlug('oculto')).rejects.toThrow(
+        NotFoundException,
+      );
+    });
+
+    it('devuelve variantes con disponible: false si stock es 0 y hasta 4 relacionados de su categoría sin incluirse', async () => {
+      const target = makeProduct({
+        id: 10,
+        slug: 'croquetas-adulto',
+        category: { id: 2, name: 'Alimento', slug: 'alimento', petTypeId: 1 },
+        variants: [
+          {
+            id: 101,
+            presentation: '3 kg',
+            sku: 'CROQ-3KG',
+            price: 5490,
+            previousPrice: 6490,
+            stock: 5,
+          },
+          {
+            id: 102,
+            presentation: '10 kg',
+            sku: 'CROQ-10KG',
+            price: 12990,
+            previousPrice: null,
+            stock: 0,
+          },
+        ],
+      });
+
+      findActiveProductBySlugMock.mockResolvedValueOnce(target);
+      findActiveRelatedProductsMock.mockResolvedValueOnce([
+        target,
+        makeProduct({
+          id: 11,
+          category: { id: 2, name: 'Alimento', slug: 'alimento', petTypeId: 1 },
+        }),
+        makeProduct({
+          id: 12,
+          category: { id: 2, name: 'Alimento', slug: 'alimento', petTypeId: 1 },
+        }),
+        makeProduct({
+          id: 13,
+          category: { id: 2, name: 'Alimento', slug: 'alimento', petTypeId: 1 },
+        }),
+        makeProduct({
+          id: 14,
+          category: { id: 2, name: 'Alimento', slug: 'alimento', petTypeId: 1 },
+        }),
+        makeProduct({
+          id: 15,
+          category: { id: 2, name: 'Alimento', slug: 'alimento', petTypeId: 1 },
+        }),
+        makeProduct({
+          id: 16,
+          category: { id: 99, name: 'Otra', slug: 'otra', petTypeId: 1 },
+        }),
+      ]);
+
+      const detail = await service.getProductDetailBySlug('croquetas-adulto');
+
+      expect(detail.variants).toEqual([
+        expect.objectContaining({
+          sku: 'CROQ-3KG',
+          discountPercent: 15,
+          stock: 5,
+          disponible: true,
+        }),
+        expect.objectContaining({
+          sku: 'CROQ-10KG',
+          discountPercent: 0,
+          stock: 0,
+          disponible: false,
+        }),
+      ]);
+      expect(detail.related).toHaveLength(4);
+      expect(detail.related.map((p) => p.id)).toEqual([11, 12, 13, 14]);
+      expect(detail.related.every((p) => p.category.id === 2)).toBe(true);
+      expect(detail.related.some((p) => p.id === target.id)).toBe(false);
     });
   });
 });

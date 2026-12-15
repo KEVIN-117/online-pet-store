@@ -145,6 +145,86 @@ export class ProductsDao {
     return records;
   }
 
+  async findActiveProductBySlug(
+    slug: string,
+  ): Promise<CatalogProductRecord | null> {
+    const product = await this.prisma.orm.public.Product.where({
+      slug,
+      active: true,
+    }).first();
+
+    if (!product) {
+      return null;
+    }
+
+    const [brand, category, petType, variants, images] = await Promise.all([
+      this.prisma.orm.public.Brand.where({ id: product.brandId }).first(),
+      this.prisma.orm.public.Category.where({ id: product.categoryId }).first(),
+      this.prisma.orm.public.PetType.where({ id: product.petTypeId }).first(),
+      this.prisma.orm.public.ProductVariant.where({
+        productId: product.id,
+      }).all(),
+      this.prisma.orm.public.ProductImage.where({
+        productId: product.id,
+      }).all(),
+    ]);
+
+    if (!brand || !category || !petType) {
+      return null;
+    }
+
+    return {
+      id: product.id,
+      name: product.name,
+      slug: product.slug,
+      description: product.description,
+      rating: product.rating,
+      active: product.active,
+      brand: { id: brand.id, name: brand.name, slug: brand.slug },
+      category: {
+        id: category.id,
+        name: category.name,
+        slug: category.slug,
+        petTypeId: category.petTypeId,
+      },
+      petType: {
+        id: petType.id,
+        name: petType.name,
+        slug: petType.slug,
+        active: petType.active,
+      },
+      variants: variants.map((v) => ({
+        id: v.id,
+        presentation: v.presentation,
+        sku: v.sku,
+        price: v.price,
+        previousPrice: v.previousPrice,
+        stock: v.stock,
+      })),
+      images: images.map((img) => ({
+        id: img.id,
+        url: img.url,
+        alt: img.alt,
+        position: img.position,
+      })),
+    };
+  }
+
+  async findActiveRelatedProducts(
+    categoryId: number,
+    excludeProductId: number,
+    limit = 4,
+  ): Promise<CatalogProductRecord[]> {
+    const allActive = await this.findActiveCatalogProducts();
+    return allActive
+      .filter(
+        (product) =>
+          product.category.id === categoryId && product.id !== excludeProductId,
+      )
+      .sort((a, b) => b.rating - a.rating || a.id - b.id)
+      .slice(0, limit);
+  }
+
   async createVariant(input: CreateVariantRecordInput) {
     return this.prisma.orm.public.ProductVariant.create(input);
   }

@@ -1,6 +1,7 @@
 import {
   ConflictException,
   Injectable,
+  NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
 import {
@@ -11,8 +12,10 @@ import { CatalogProductRecord, ProductsDao } from './dao/products.dao';
 import type { ListProductsQueryDto } from './dto/list-products.dto';
 import {
   mapCatalogPage,
+  mapProductToDetail,
   mapProductToSummary,
   PaginatedProductsResponseDto,
+  ProductDetailResponseDto,
   ProductSummaryDto,
 } from './mappers/products.mapper';
 
@@ -139,6 +142,32 @@ export class ProductsService {
     const pageItems = ordered.slice(offset, offset + query.limit);
 
     return mapCatalogPage(pageItems, query.page, query.limit, total);
+  }
+
+  async getProductDetailBySlug(
+    slug: string,
+  ): Promise<ProductDetailResponseDto> {
+    const product = await this.productsDao.findActiveProductBySlug(slug);
+    if (!product || !product.active) {
+      throw new NotFoundException(`Producto "${slug}" no encontrado`);
+    }
+
+    const relatedCandidates = await this.productsDao.findActiveRelatedProducts(
+      product.category.id,
+      product.id,
+      4,
+    );
+
+    const related = relatedCandidates
+      .filter(
+        (item) =>
+          item.active &&
+          item.category.id === product.category.id &&
+          item.id !== product.id,
+      )
+      .slice(0, 4);
+
+    return mapProductToDetail(product, related);
   }
 
   async createVariant(input: CreateProductVariantInput) {
