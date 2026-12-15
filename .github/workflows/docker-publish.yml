@@ -106,7 +106,7 @@ jobs:
           tags: |
             ${{ env.REGISTRY }}/${{ env.image_name }}/${{ env.CLIENT_NAME }}:latest
             ${{ env.REGISTRY }}/${{ env.image_name }}/${{ env.CLIENT_NAME }}:${{ github.sha }}
-            ${{ env.REGISTRY }}/${{ env.image_name }}/${{ env.CLIENT_NAME }}:${{ github.ref_name }}
+            ${{ env.REGISTRY }}/${{ env.image_name }}/${{ env.CLIENT_NAME }}:${{ steps.meta.outputs.version }}
           labels: |
             ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
@@ -189,7 +189,7 @@ jobs:
           tags: |
             ${{ env.REGISTRY }}/${{ env.image_name }}/${{ env.API_NAME }}:latest
             ${{ env.REGISTRY }}/${{ env.image_name }}/${{ env.API_NAME }}:${{ github.sha }}
-            ${{ env.REGISTRY }}/${{ env.image_name }}/${{ env.API_NAME }}:${{ github.ref_name }}
+            ${{ env.REGISTRY }}/${{ env.image_name }}/${{ env.API_NAME }}:${{ steps.meta.outputs.version }}
           labels: |
             ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
