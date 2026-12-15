@@ -14,11 +14,20 @@ const strictQueryBoolean = z.preprocess((val) => {
 }, z.boolean().optional());
 
 const optionalIntParam = z.preprocess((val) => {
-  if (val === undefined || val === null || val === '') {
+  if (val === undefined || val === null) {
     return undefined;
   }
-  const num = Number(val);
-  return Number.isNaN(num) ? val : num;
+  if (typeof val === 'string') {
+    const trimmed = val.trim();
+    if (trimmed === '') {
+      return undefined;
+    }
+    if (!/^\d+$/.test(trimmed)) {
+      return val;
+    }
+    return Number(trimmed);
+  }
+  return val;
 }, z.number().int().min(0).optional());
 
 const positiveIntParam = (defaultValue: number, max?: number) => {
@@ -27,11 +36,20 @@ const positiveIntParam = (defaultValue: number, max?: number) => {
     schema = schema.max(max);
   }
   return z.preprocess((val) => {
-    if (val === undefined || val === null || val === '') {
+    if (val === undefined || val === null) {
       return defaultValue;
     }
-    const num = Number(val);
-    return Number.isNaN(num) ? val : num;
+    if (typeof val === 'string') {
+      const trimmed = val.trim();
+      if (trimmed === '') {
+        return defaultValue;
+      }
+      if (!/^\d+$/.test(trimmed)) {
+        return val;
+      }
+      return Number(trimmed);
+    }
+    return val;
   }, schema);
 };
 

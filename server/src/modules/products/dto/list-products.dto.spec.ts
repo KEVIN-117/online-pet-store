@@ -57,11 +57,21 @@ describe('listProductsQuerySchema', () => {
     }
   });
 
-  it('rechaza booleanos inválidos o decimales en precios', () => {
+  it('rechaza booleanos inválidos o decimales en precios y trata solo espacios como vacío', () => {
     const badBool = listProductsQuerySchema.safeParse({ in_stock: 'yes' });
     expect(badBool.success).toBe(false);
 
     const badPrice = listProductsQuerySchema.safeParse({ precio_min: '54.90' });
     expect(badPrice.success).toBe(false);
+
+    const blankSpace = listProductsQuerySchema.safeParse({
+      precio_max: '   ',
+      page: ' ',
+    });
+    expect(blankSpace.success).toBe(true);
+    if (blankSpace.success) {
+      expect(blankSpace.data.precio_max).toBeUndefined();
+      expect(blankSpace.data.page).toBe(1);
+    }
   });
 });

@@ -123,6 +123,78 @@ describe('GET /api/v1/products (e2e)', () => {
     expect(findActiveCatalogProductsMock).not.toHaveBeenCalled();
   });
 
+  it('C4: ordena por price_asc, price_desc, rating_desc y bestsellers (solo con stock)', async () => {
+    const fixture = [
+      makeRecord({
+        id: 1,
+        rating: 500,
+        variants: [
+          {
+            id: 11,
+            presentation: '1 kg',
+            sku: 'S1',
+            price: 8000,
+            previousPrice: null,
+            stock: 0,
+          },
+        ],
+      }),
+      makeRecord({
+        id: 2,
+        rating: 430,
+        variants: [
+          {
+            id: 21,
+            presentation: '1 kg',
+            sku: 'S2',
+            price: 3000,
+            previousPrice: null,
+            stock: 5,
+          },
+        ],
+      }),
+      makeRecord({
+        id: 3,
+        rating: 490,
+        variants: [
+          {
+            id: 31,
+            presentation: '1 kg',
+            sku: 'S3',
+            price: 6000,
+            previousPrice: null,
+            stock: 4,
+          },
+        ],
+      }),
+    ];
+    findActiveCatalogProductsMock.mockResolvedValue(fixture);
+
+    const asc = await request(app.getHttpServer())
+      .get('/api/v1/products?sort=price_asc')
+      .expect(200);
+    expect(asc.body.data.map((p: { id: number }) => p.id)).toEqual([2, 3, 1]);
+
+    const desc = await request(app.getHttpServer())
+      .get('/api/v1/products?sort=price_desc')
+      .expect(200);
+    expect(desc.body.data.map((p: { id: number }) => p.id)).toEqual([1, 3, 2]);
+
+    const rating = await request(app.getHttpServer())
+      .get('/api/v1/products?sort=rating_desc')
+      .expect(200);
+    expect(rating.body.data.map((p: { id: number }) => p.id)).toEqual([
+      1, 3, 2,
+    ]);
+
+    const bestsellers = await request(app.getHttpServer())
+      .get('/api/v1/products?sort=bestsellers')
+      .expect(200);
+    expect(bestsellers.body.data.map((p: { id: number }) => p.id)).toEqual([
+      3, 2,
+    ]);
+  });
+
   it('C5: con 30 productos activos, page=3 devuelve 6 productos y total 30', async () => {
     const thirty = Array.from({ length: 30 }, (_, idx) =>
       makeRecord({ id: idx + 1 }),

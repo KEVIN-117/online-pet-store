@@ -38,7 +38,9 @@ export interface PaginatedProductsResponseDto {
 export function mapProductToSummary(
   record: CatalogProductRecord,
 ): ProductSummaryDto {
-  const sortedVariants = [...record.variants].sort((a, b) => a.price - b.price);
+  const sortedVariants = [...record.variants].sort(
+    (a, b) => a.price - b.price || a.id - b.id,
+  );
   const featuredVariant = sortedVariants[0];
 
   const price = featuredVariant ? featuredVariant.price : 0;
@@ -52,7 +54,7 @@ export function mapProductToSummary(
   const inStock = record.variants.some((variant) => variant.stock > 0);
 
   const sortedImages = [...record.images].sort(
-    (a, b) => a.position - b.position,
+    (a, b) => a.position - b.position || a.id - b.id,
   );
   const primaryImage = sortedImages[0] ?? null;
 

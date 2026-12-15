@@ -12,5 +12,3 @@ export function createDb(url = process.env['DATABASE_URL']!) {
     url,
   });
 }
-
-export const db = createDb();

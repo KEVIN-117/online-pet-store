@@ -248,6 +248,76 @@ describe('ProductsService', () => {
       expect(rating.data.map((p) => p.id)).toEqual([2, 3, 1]);
     });
 
+    it('ordena bestsellers excluyendo productos sin stock y desempata por id ascendente', async () => {
+      findActiveCatalogProductsMock.mockResolvedValueOnce([
+        makeProduct({
+          id: 1,
+          rating: 500,
+          variants: [
+            {
+              id: 11,
+              presentation: '1 kg',
+              sku: 'B1',
+              price: 4000,
+              previousPrice: null,
+              stock: 0,
+            },
+          ],
+        }),
+        makeProduct({
+          id: 2,
+          rating: 460,
+          variants: [
+            {
+              id: 21,
+              presentation: '1 kg',
+              sku: 'B2',
+              price: 4000,
+              previousPrice: null,
+              stock: 3,
+            },
+          ],
+        }),
+        makeProduct({
+          id: 3,
+          rating: 490,
+          variants: [
+            {
+              id: 31,
+              presentation: '1 kg',
+              sku: 'B3',
+              price: 4000,
+              previousPrice: null,
+              stock: 5,
+            },
+          ],
+        }),
+        makeProduct({
+          id: 4,
+          rating: 490,
+          variants: [
+            {
+              id: 41,
+              presentation: '1 kg',
+              sku: 'B4',
+              price: 4000,
+              previousPrice: null,
+              stock: 2,
+            },
+          ],
+        }),
+      ]);
+
+      const bestsellers = await service.listCatalog({
+        sort: 'bestsellers',
+        page: 1,
+        limit: 12,
+      });
+
+      expect(bestsellers.data.map((p) => p.id)).toEqual([3, 4, 2]);
+      expect(bestsellers.meta.total).toBe(3);
+    });
+
     it('pagina 30 productos activos en página 3 devolviendo 6 productos y total 30', async () => {
       const thirtyProducts = Array.from({ length: 30 }, (_, idx) =>
         makeProduct({ id: idx + 1 }),
