@@ -174,7 +174,7 @@ export const PostCard: React.FC<{ post: Post; isLink: boolean }> = ({
             scale: 1,
             rotateX: 0,
             transition: {
-                type: "spring",
+                type: "spring" as const,
                 bounce: 0.3,
                 duration: 0.8,
                 delayChildren: 0.3,
@@ -186,7 +186,7 @@ export const PostCard: React.FC<{ post: Post; isLink: boolean }> = ({
             rotateX: 0,
             boxShadow: "0 20px 30px rgba(0, 0, 0, 0.2), 0 0 20px rgba(79, 70, 229, 0.4)",
             transition: {
-                type: "spring",
+                type: "spring" as const,
                 bounce: 0.4,
                 duration: 0.5,
             },
@@ -199,7 +199,7 @@ export const PostCard: React.FC<{ post: Post; isLink: boolean }> = ({
             opacity: 1,
             y: 0,
             transition: {
-                type: "spring",
+                type: "spring" as const,
                 bounce: 0.3,
                 duration: 0.6,
             },

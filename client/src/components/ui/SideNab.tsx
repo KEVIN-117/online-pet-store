@@ -171,7 +171,7 @@ export function SidebarLink({
         hover: {
             scale: 1.1,
             transition: {
-                type: "spring",
+                type: "spring" as const,
                 stiffness: 400,
                 damping: 10,
             },
@@ -179,7 +179,7 @@ export function SidebarLink({
         tap: {
             scale: 0.9,
             transition: {
-                type: "spring",
+                type: "spring" as const,
                 stiffness: 400,
                 damping: 10,
             },
@@ -217,7 +217,7 @@ export function SidebarLink({
             opacity: 1,
             height: "60%",
             transition: {
-                type: "spring",
+                type: "spring" as const,
                 stiffness: 300,
                 damping: 20,
             },

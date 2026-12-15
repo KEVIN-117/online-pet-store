@@ -6,7 +6,7 @@
     "dev": "next dev --turbopack",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "eslint ."
   },
   "dependencies": {
     "@tabler/icons-react": "^3.14.0",
@@ -15,24 +15,24 @@
     "framer-motion": "^11.3.31",
     "lucide-react": "^0.483.0",
     "motion": "^12.4.2",
-    "next": "15.1.11",
-    "react": "19.0.0",
-    "react-dom": "19.0.0",
+    "next": "16.5.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
     "tailwind-merge": "^2.5.2"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.0.6",
     "@types/node": "^20",
-    "@types/react": "19.0.8",
-    "@types/react-dom": "19.0.3",
-    "eslint": "^8",
-    "eslint-config-next": "15.1.7",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "eslint": "9.39.5",
+    "eslint-config-next": "16.5.1",
     "postcss": "^8.5.2",
     "tailwindcss": "^4.0.6",
     "typescript": "^5"
   },
   "resolutions": {
-    "@types/react": "19.0.8",
-    "@types/react-dom": "19.0.3"
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0"
   }
 }

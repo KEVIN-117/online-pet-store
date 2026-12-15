@@ -1,20 +1,17 @@
-FROM node:20.18.0-alpine
+FROM oven/bun:1-alpine
 
 WORKDIR /app
 
-COPY package.json ./
+COPY package.json bun.lock ./
 
-COPY yarn.lock ./
-
-RUN npm install
+RUN bun install --frozen-lockfile
 
 COPY . .
 
-RUN npx prisma generate
+RUN bunx prisma generate
 
-RUN npm run build
-
+RUN bun run build
 
 EXPOSE $PORT
 
-CMD ["node", "dist/main.js"]
+CMD ["bun", "dist/main.js"]
