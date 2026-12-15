@@ -552,10 +552,10 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AuthResponse'
-        '409':
-          $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
 
   /api/v1/auth/login:
     post:
@@ -565,8 +565,8 @@ paths:
       description: >-
         Autentica al usuario y devuelve `accessToken` JWT en el cuerpo más la cookie httpOnly
         `refresh_token`. Si el cliente envía `X-Cart-Session` o cookie `cart_session`, fusiona
-        el carrito de invitado con el del usuario. Credenciales inválidas devuelven `401`.
-        Endpoint público.
+        el carrito de invitado con el del usuario. Credenciales inválidas devuelven `422` con
+        mensaje genérico. Endpoint público.
       security: []
       requestBody:
         required: true
@@ -586,10 +586,10 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AuthResponse'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
         '422':
           $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
 
   /api/v1/auth/refresh:
     post:
@@ -623,9 +623,9 @@ paths:
       operationId: logoutUser
       summary: Cerrar sesión del usuario autenticado
       description: >-
-        Requiere sesión válida (`BearerAuth`). Revoca el refresh token activo y limpia la
+        Requiere sesión válida (`BearerAuth`). Acepta la cookie `refresh_token` para revocar
+        exactamente esa sesión (o todas las del usuario si no se envía cookie) y limpia la
         cookie `refresh_token`.
-      x-roles: [customer, admin]
       security:
         - BearerAuth: []
       responses:
@@ -638,31 +638,26 @@ paths:
                 type: string
         '401':
           $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
 
   /api/v1/auth/me:
     get:
       tags: [Auth]
       operationId: getCurrentUser
-      summary: Obtener perfil del usuario autenticado
+      summary: Obtener perfil y permisos efectivos del usuario autenticado
       description: >-
-        Requiere sesión válida (`BearerAuth`). Devuelve los datos básicos y el rol
-        (`customer` o `admin`) del usuario actual.
-      x-roles: [customer, admin]
+        Requiere sesión válida (`BearerAuth`). Devuelve los datos básicos, los roles asignados
+        y los permisos efectivos (RBAC dinámico) del usuario actual.
       security:
         - BearerAuth: []
       responses:
         '200':
-          description: Perfil del usuario autenticado.
+          description: Perfil y permisos efectivos del usuario autenticado.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/AuthUser'
         '401':
           $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
 
 components:
   securitySchemes:
@@ -1531,7 +1526,7 @@ components:
 
     AuthUser:
       type: object
-      required: [id, name, email, role]
+      required: [id, name, email, roles, permissions]
       properties:
         id:
           type: integer
@@ -1543,10 +1538,18 @@ components:
           type: string
           format: email
           example: ana@petshop.local
-        role:
-          type: string
-          enum: [customer, admin]
-          example: customer
+        roles:
+          type: array
+          items:
+            type: string
+          description: Slugs de roles activos asignados al usuario.
+          example: [customer]
+        permissions:
+          type: array
+          items:
+            type: string
+          description: Permisos efectivos (unión de roles activos) para control de UI y API.
+          example: [addresses:manage:own, cart:manage:own, orders:create:own, orders:read:own]
 
     AuthResponse:
       type: object
