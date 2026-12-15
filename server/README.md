@@ -1,8 +1,14 @@
 # PetShop Server
 
-API backend de **PetShop** construida con **NestJS 11** (Express 5), **Prisma 5** (PostgreSQL) y gestionada con **Bun**.
+API backend de **PetShop** construida con **NestJS 12** (Express 5, CommonJS vía `require(esm)`), **TypeScript 6**, **Prisma 5** (PostgreSQL) y gestionada con **Bun**.
 
-> Plan de evolución a NestJS 12 (`SRV-013`) y estructura objetivo de módulos: [../docs/adr/0002-migracion-nestjs-12.md](../docs/adr/0002-migracion-nestjs-12.md).
+> Decisión de arquitectura y estructura objetivo de módulos: [../docs/adr/0002-migracion-nestjs-12.md](../docs/adr/0002-migracion-nestjs-12.md).
+
+## Requisitos mínimos de runtime
+
+- **Gestor de paquetes:** Bun `1.x`
+- **Ejecución:** Node.js `>= 20.19` (o `>= 22.12`) / Bun `1.x`
+- **Tests (Jest 30 con paquetes ESM de NestJS 12):** Node.js `>= 24.9`
 
 ## Instalación y ejecución
 
