@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PetShop · Ingresar / Registrarse</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#FFFBF5}
+*{box-sizing:border-box}
+a{color:#0F766E}a:hover{color:#115E59}
+button,input,select{font-family:inherit}
+</style>
+</head>
+<body>
+<div style="min-height:100vh; background:#FFFBF5; color:#1C1917; font-family:'Plus Jakarta Sans', system-ui, sans-serif; font-size:16px; line-height:1.5">
+<main style="min-height:100vh; display:flex; flex-wrap:wrap">
+<section style="flex:1 1 480px; background:#0F766E; color:#FFFFFF; padding:48px; display:flex; flex-direction:column; justify-content:space-between; gap:40px">
+<a href="index.html" style="display:flex; align-items:center; gap:10px; color:#FFFFFF; text-decoration:none; font-weight:800; font-size:22px"><span style="width:40px; height:40px; border-radius:12px; background:#FFFFFF; color:#0F766E; display:flex; align-items:center; justify-content:center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5.5" cy="10" r="2"/><circle cx="9" cy="5.5" r="2"/><circle cx="15" cy="5.5" r="2"/><circle cx="18.5" cy="10" r="2"/><path d="M12 11c-3 0-6 4.5-6 7a2.5 2.5 0 0 0 3 2.4c1-.3 2-.6 3-.6s2 .3 3 .6a2.5 2.5 0 0 0 3-2.4c0-2.5-3-7-6-7z"/></svg></span>PetShop</a>
+<div style="display:flex; flex-direction:column; gap:16px; max-width:460px">
+<h1 style="margin:0; font-size:44px; line-height:1.1; letter-spacing:-0.02em">Tu cuenta, tus mascotas, tus pedidos</h1>
+<p style="margin:0; font-size:17px; color:#CCFBF1">Guarda tus direcciones, repite compras con un clic y sigue tus pedidos en tiempo real.</p>
+</div>
+<div data-picture-slot style="width:100%; max-width:460px; aspect-ratio:16 / 10; border-radius:24px; background:#134E4A; display:flex; align-items:center; justify-content:center; color:#CCFBF1; font-size:14px">Foto de mascota</div>
+</section>
+<section style="flex:1 1 480px; display:flex; align-items:center; justify-content:center; padding:48px 24px">
+<div style="width:100%; max-width:440px; display:flex; flex-direction:column; gap:24px">
+<div role="tablist" aria-label="Acceso" style="display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:4px; background:#F5EEE4; padding:4px; border-radius:16px">
+<button role="tab" aria-selected="true" type="button" data-tab="login" style="height:44px; border-radius:12px; border:0; background:#FFFFFF; color:#1C1917; font-weight:700; font-size:15px; cursor:pointer">Ingresar</button><button role="tab" aria-selected="false" type="button" data-tab="register" style="height:44px; border-radius:12px; border:0; background:transparent; color:#57534E; font-weight:600; font-size:15px; cursor:pointer">Crear cuenta</button>
+</div>
+<form id="f-login" style="display:flex; flex-direction:column; gap:16px">
+<div><h2 style="margin:0; font-size:28px; letter-spacing:-0.02em">Bienvenido de nuevo</h2><p style="margin:4px 0 0; color:#57534E">Ingresa con tu correo y contraseña.</p></div>
+<div role="alert" style="display:flex; gap:10px; align-items:center; background:#FFEDD5; color:#7C2D12; border-radius:14px; padding:12px 14px; font-size:14px">Las credenciales no coinciden con nuestros registros.</div>
+<div style="display:flex; flex-direction:column; gap:6px"><label for="le" style="font-size:14px; font-weight:600">Correo electrónico</label><input id="le" type="email" placeholder="tu@correo.com" value="ana@correo.com" style="height:52px; border:1px solid #E7E1D8; border-radius:14px; padding:0 16px; font-size:15px; background:#FFFFFF; width:100%"></div>
+<div style="display:flex; flex-direction:column; gap:6px"><label for="lp" style="font-size:14px; font-weight:600">Contraseña</label><input id="lp" type="password" placeholder="••••••••" style="height:52px; border:1px solid #E7E1D8; border-radius:14px; padding:0 16px; font-size:15px; background:#FFFFFF; width:100%"></div>
+<div style="display:flex; justify-content:space-between; align-items:center; font-size:14px"><label for="rem" style="display:flex; gap:8px; align-items:center"><input id="rem" type="checkbox" style="width:18px; height:18px; accent-color:#0F766E">Recordarme</label><a href="login.html" style="font-weight:600">¿Olvidaste tu contraseña?</a></div>
+<a href="index.html" style="height:52px; border-radius:16px; background:#0F766E; color:#FFFFFF; text-decoration:none; font-weight:700; font-size:16px; display:flex; align-items:center; justify-content:center">Ingresar</a>
+</form>
+<form id="f-register" style="display:none; flex-direction:column; gap:16px">
+<div><h2 style="margin:0; font-size:28px; letter-spacing:-0.02em">Crea tu cuenta</h2><p style="margin:4px 0 0; color:#57534E">Es gratis y toma menos de un minuto.</p></div>
+<div style="display:flex; flex-direction:column; gap:6px"><label for="rn" style="font-size:14px; font-weight:600">Nombre completo</label><input id="rn" type="text" placeholder="Ana Pérez" style="height:52px; border:1px solid #E7E1D8; border-radius:14px; padding:0 16px; font-size:15px; background:#FFFFFF; width:100%"></div>
+<div style="display:flex; flex-direction:column; gap:6px"><label for="re" style="font-size:14px; font-weight:600">Correo electrónico</label><input id="re" type="email" placeholder="tu@correo.com" value="ana@correo.com" aria-invalid="true" aria-describedby="re-e" style="height:52px; border:1px solid #C2410C; border-radius:14px; padding:0 16px; font-size:15px; background:#FFFFFF; width:100%"><span id="re-e" style="font-size:13px; color:#C2410C">Este correo ya está registrado.</span></div>
+<div style="display:flex; flex-direction:column; gap:6px"><label for="rp" style="font-size:14px; font-weight:600">Contraseña</label><input id="rp" type="password" placeholder="Mínimo 8 caracteres" style="height:52px; border:1px solid #E7E1D8; border-radius:14px; padding:0 16px; font-size:15px; background:#FFFFFF; width:100%"></div>
+<div style="display:flex; flex-direction:column; gap:6px"><label for="rp2" style="font-size:14px; font-weight:600">Confirmar contraseña</label><input id="rp2" type="password" placeholder="Repite tu contraseña" style="height:52px; border:1px solid #E7E1D8; border-radius:14px; padding:0 16px; font-size:15px; background:#FFFFFF; width:100%"></div>
+<label for="rt" style="display:flex; gap:8px; align-items:center; font-size:14px"><input id="rt" type="checkbox" style="width:18px; height:18px; accent-color:#0F766E">Acepto los <a href="index.html">términos y condiciones</a></label>
+<a href="index.html" style="height:52px; border-radius:16px; background:#0F766E; color:#FFFFFF; text-decoration:none; font-weight:700; font-size:16px; display:flex; align-items:center; justify-content:center">Crear cuenta</a>
+</form>
+</div>
+</section>
+</main>
+</div>
+<script>
+const SEL="height:44px; border-radius:12px; border:0; background:#FFFFFF; color:#1C1917; font-weight:700; font-size:15px; cursor:pointer";
+const UN="height:44px; border-radius:12px; border:0; background:transparent; color:#57534E; font-weight:600; font-size:15px; cursor:pointer";
+document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>{
+  const t=b.dataset.tab;
+  document.querySelectorAll('[data-tab]').forEach(x=>{const on=x.dataset.tab===t;x.setAttribute('aria-selected',on);x.style.cssText=on?SEL:UN;});
+  document.getElementById('f-login').style.display=t==='login'?'flex':'none';document.getElementById('f-register').style.display=t==='register'?'flex':'none';}));
+</script>
+</body>
+</html>

@@ -3,6 +3,9 @@
 Diseño de referencia (lienzo con 7 pantallas navegables):
 https://claude.ai/artifact/XhkpPNgypxeUvqq7QPzzJQ
 
+Prototipo en el repo: [`docs/design/prototype/`](prototype/) (abre `index.html`), capturas en
+[`docs/design/screenshots/`](screenshots/) y tokens en [`tokens.json`](tokens.json).
+
 Archivo Figma creado para el proyecto (pendiente de poblar):
 https://www.figma.com/design/mY4vZubBftwcQIDJzelpHi
 
