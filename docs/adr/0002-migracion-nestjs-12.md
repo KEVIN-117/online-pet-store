@@ -62,7 +62,7 @@ Adoptamos **NestJS 12** como stack definitivo de `server/`, ejecutando la migrac
 1. `cd server && bun run build` (compilación sin errores).
 2. `cd server && bun run test -- src/app.controller.spec.ts` y tests unitarios de `prisma.service.spec.ts` en verde.
 3. `cd server && bun run test:e2e` en verde.
-4. Arranque local y comprobación de `GET /api/doc` (Swagger) y archivos estáticos en `server/public/`.
+4. Arranque local y comprobación de `GET /doc` (Swagger, registrado sin `useGlobalPrefix: true` en `main.ts`) y archivos estáticos en `server/public/`.
 5. Build de imagen Docker (`docker compose build server`) y CI del PR en verde.
 
 ---
