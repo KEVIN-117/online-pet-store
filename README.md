@@ -61,6 +61,16 @@ Servicios disponibles:
 - **PostgreSQL 17:** `localhost:5432` (volumen nombrado `pgdata`)
 - **Redis 7:** `localhost:6379` (volumen nombrado `redisdata`)
 
+Para cargar datos de ejemplo en desarrollo (tipos de mascota, categorías, marcas, 32 productos activos con variantes y stock, cupones de prueba y roles RBAC base; idempotente y bloqueado en producción):
+
+```bash
+# Con Docker Compose
+docker compose exec server bun run seed
+
+# O directamente desde server/ (con PostgreSQL migrado y DATABASE_URL configurada)
+cd server && bun run seed
+```
+
 Para detener y limpiar volúmenes locales:
 
 ```bash
