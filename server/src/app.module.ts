@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { EventEmitterModule } from '@nestjs/event-emitter';
 import { ServeStaticModule } from '@nestjs/serve-static';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { join } from 'path';
@@ -8,6 +9,7 @@ import { envs } from './core/config/envs';
 import { PrismaModule } from './core/prisma/prisma.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { CartModule } from './modules/cart/cart.module';
+import { MailModule } from './modules/mail/mail.module';
 import { OrdersModule } from './modules/orders/orders.module';
 import { ProductsModule } from './modules/products/products.module';
 
@@ -19,7 +21,9 @@ import { ProductsModule } from './modules/products/products.module';
         limit: envs.AUTH_THROTTLE_LIMIT,
       },
     ]),
+    EventEmitterModule.forRoot(),
     PrismaModule,
+    MailModule.forRoot(),
     AuthModule,
     CartModule,
     OrdersModule,

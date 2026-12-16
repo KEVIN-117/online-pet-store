@@ -3,6 +3,8 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+import { ORDER_PLACED_EVENT } from '../mail/mail.constants';
 import { OrderDao } from './dao/order.dao';
 import type { CreateOrderDto } from './dto/create-order.dto';
 import type { OrderRecord } from './interfaces/order-records.interface';
@@ -70,6 +72,7 @@ function makeOrderRecord(overrides?: Partial<OrderRecord>): OrderRecord {
 describe('OrdersService', () => {
   let service: OrdersService;
   let dao: jest.Mocked<OrderDao>;
+  let eventEmitter: jest.Mocked<Pick<EventEmitter2, 'emit'>>;
 
   beforeEach(() => {
     dao = {
@@ -77,8 +80,11 @@ describe('OrdersService', () => {
       findOrderById: jest.fn(),
       findOrders: jest.fn(),
     } as unknown as jest.Mocked<OrderDao>;
+    eventEmitter = {
+      emit: jest.fn(),
+    };
 
-    service = new OrdersService(dao);
+    service = new OrdersService(dao, eventEmitter as unknown as EventEmitter2);
   });
 
   it('C1: responde 422 con errors.cart cuando el carrito está vacío', async () => {
@@ -131,6 +137,16 @@ describe('OrdersService', () => {
     expect(logMessage).not.toContain('qr');
     expect(logMessage).not.toContain('ana@petshop.local');
     expect(logMessage).not.toContain('+591 70000000');
+
+    expect(eventEmitter.emit).toHaveBeenCalledWith(
+      ORDER_PLACED_EVENT,
+      expect.objectContaining({
+        orderId: 42,
+        orderNumber: 'PS-2026-000042',
+        customerEmail: 'ana@petshop.local',
+        total: 9882,
+      }),
+    );
   });
 
   it('C4: responde 409 InsufficientStockErrorResponse nombrando el producto cuando falta stock', async () => {
@@ -195,20 +211,26 @@ describe('OrdersService', () => {
     expect(replayed.id).toBe(42);
     expect(replayed.orderNumber).toBe('PS-2026-000042');
     expect(logSpy).toHaveBeenCalledTimes(0);
+    expect(eventEmitter.emit).toHaveBeenCalledTimes(0);
   });
 
   it('C6: responde 422 con errors.idempotencyKey cuando la clave viene presente pero inválida', async () => {
-    const dao = { createOrderFromCart: jest.fn() };
-    const service = new OrdersService(dao as unknown as OrderDao);
+    const localDao = { createOrderFromCart: jest.fn() };
+    const localEmitter = { emit: jest.fn() };
+    const localService = new OrdersService(
+      localDao as unknown as OrderDao,
+      localEmitter as unknown as EventEmitter2,
+    );
 
     for (const invalid of ['', '   ', 'a'.repeat(129)]) {
       await expect(
-        service.createOrder(10, makeValidDto(), invalid),
+        localService.createOrder(10, makeValidDto(), invalid),
       ).rejects.toMatchObject({
         response: { errors: { idempotencyKey: [expect.any(String)] } },
       });
     }
-    expect(dao.createOrderFromCart).not.toHaveBeenCalled();
+    expect(localDao.createOrderFromCart).toHaveBeenCalledTimes(0);
+    expect(localEmitter.emit).toHaveBeenCalledTimes(0);
   });
 
   it('responde 422 con errors.coupon cuando el cupón aplicado es inválido al confirmar', async () => {
