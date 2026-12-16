@@ -56,6 +56,19 @@ describe('envs (multi-environment configuration)', () => {
       SHIPPING_FLAT_RATE_CENTS: 600,
       SHIPPING_FREE_THRESHOLD_CENTS: 7500,
       CART_SESSION_COOKIE_NAME: 'ps_cart',
+      REDIS_HOST: '127.0.0.1',
+      REDIS_PORT: 6379,
+      REDIS_PASSWORD: '',
+      BULLMQ_ENABLED: true,
+      ORDER_MAIL_MAX_ATTEMPTS: 3,
+      ORDER_MAIL_BACKOFF_MS: 5000,
+      MAIL_TRANSPORT: 'log',
+      MAIL_FROM: 'no-reply@petshop.local',
+      SMTP_HOST: '',
+      SMTP_PORT: 587,
+      SMTP_SECURE: false,
+      SMTP_USER: '',
+      SMTP_PASS: '',
     });
   });
 
@@ -70,6 +83,17 @@ describe('envs (multi-environment configuration)', () => {
     expect(config.SHIPPING_FLAT_RATE_CENTS).toBe(499);
     expect(config.SHIPPING_FREE_THRESHOLD_CENTS).toBe(5000);
     expect(config.CART_SESSION_COOKIE_NAME).toBe('cart_session');
+    expect(config.BULLMQ_ENABLED).toBe(false);
+    expect(config.MAIL_TRANSPORT).toBe('log');
+  });
+
+  it('exige SMTP_HOST cuando MAIL_TRANSPORT=smtp', () => {
+    expect(() =>
+      parseEnvs({
+        NODE_ENV: 'test',
+        MAIL_TRANSPORT: 'smtp',
+      }),
+    ).toThrow(/SMTP_HOST is required when MAIL_TRANSPORT=smtp/);
   });
 
   it('en producción exige DATABASE_URL y TOKEN_SECRET de al menos 32 caracteres', () => {
@@ -104,5 +128,6 @@ describe('envs (multi-environment configuration)', () => {
       TOKEN_SECRET: 'a-very-secure-production-secret-32-chars!!',
     });
     expect(validProd.NODE_ENV).toBe('production');
+    expect(validProd.BULLMQ_ENABLED).toBe(true);
   });
 });

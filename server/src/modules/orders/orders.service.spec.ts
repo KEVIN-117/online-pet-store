@@ -101,6 +101,7 @@ describe('OrdersService', () => {
       };
       expect(body.statusCode).toBe(422);
       expect(body.errors.cart[0]).toMatch(/vacío/i);
+      expect(eventEmitter.emit).toHaveBeenCalledTimes(0);
     }
   });
 
@@ -180,6 +181,7 @@ describe('OrdersService', () => {
       expect(body.items[0].productName).toBe('Croquetas Perro Adulto');
       expect(body.items[0].requested).toBe(3);
       expect(body.items[0].available).toBe(1);
+      expect(eventEmitter.emit).toHaveBeenCalledTimes(0);
     }
   });
 
@@ -247,5 +249,6 @@ describe('OrdersService', () => {
         },
       },
     );
+    expect(eventEmitter.emit).toHaveBeenCalledTimes(0);
   });
 });

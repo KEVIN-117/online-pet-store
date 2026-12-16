@@ -516,9 +516,10 @@ describe('Orders (/api/v1/orders) (e2e)', () => {
     expect(conflict.body.items[0].productName).toBe('Croquetas Perro Adulto');
     expect(conflict.body.items[0].requested).toBe(4);
     expect(conflict.body.items[0].available).toBe(3);
-    // Stock y carrito de cliente 20 intactos tras 409
+    // Stock y carrito de cliente 20 intactos tras 409 y no se encola ningún correo nuevo
     expect(env.variants.get(25)!.stock).toBe(3);
     expect(env.carts.get(20)!.items).toHaveLength(1);
+    expect(mailQueue.getJobs?.() ?? []).toHaveLength(1);
 
     // C5: Cliente 20 no puede ver el pedido de Cliente 10 (404); Cliente 10 y manager sí (200)
     await request(app.getHttpServer())
