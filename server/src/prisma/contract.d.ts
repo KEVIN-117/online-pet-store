@@ -18,9 +18,9 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'7d3be91309a9c6b18570705126f4aa4318cef73513cb9edc4166eecfb529dbb7'>;
+  StorageHashBase<'e2c5c8bbced3f222ae4d368ca93028c9e60cf323ede03a2d6cb39d247a14b746'>;
 export type ExecutionHash =
-  ExecutionHashBase<'601d6f69eacbaec995ab2123dfac3ec6241ac0029f3b0b8af2b1bf5766481665'>;
+  ExecutionHashBase<'595e11950a84dc569b19cad91a4c4c0f4ee738fea5b5f66f23b9a91c3d823b1c'>;
 export type ProfileHash =
   ProfileHashBase<'acce1918cc027c4643d54a338c3244818bcb05a68c5bf3bee655dc1ed12e8310'>;
 
@@ -380,6 +380,13 @@ export namespace Models {
     orders: public_Order[];
     readonly [RelationKeys]?: 'carts' | 'orders';
   };
+  export type public_NewsletterSubscription = {
+    createdAt: FieldOutputTypes['public']['NewsletterSubscription']['createdAt'];
+    email: FieldOutputTypes['public']['NewsletterSubscription']['email'];
+    id: FieldOutputTypes['public']['NewsletterSubscription']['id'];
+    subscribedAt: FieldOutputTypes['public']['NewsletterSubscription']['subscribedAt'];
+    readonly [RelationKeys]?: never;
+  };
   export type public_Order = {
     addressId: FieldOutputTypes['public']['Order']['addressId'];
     couponId: FieldOutputTypes['public']['Order']['couponId'];
@@ -552,6 +559,7 @@ export declare const models: {
     CartItem: Models.public_CartItem;
     Category: Models.public_Category;
     Coupon: Models.public_Coupon;
+    NewsletterSubscription: Models.public_NewsletterSubscription;
     Order: Models.public_Order;
     OrderItem: Models.public_OrderItem;
     Permission: Models.public_Permission;
@@ -1075,6 +1083,46 @@ type ContractBase = Omit<
               };
               primaryKey: { readonly columns: readonly ['id'] };
               uniques: readonly [{ readonly columns: readonly ['code'] }];
+              indexes: readonly [];
+              foreignKeys: readonly [];
+            };
+            readonly NewsletterSubscription: {
+              columns: {
+                readonly createdAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly email: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'function';
+                    readonly expression: 'autoincrement()';
+                  };
+                  readonly many: false;
+                };
+                readonly subscribedAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [{ readonly columns: readonly ['email'] }];
               indexes: readonly [];
               foreignKeys: readonly [];
             };
@@ -2186,6 +2234,10 @@ type ContractBase = Omit<
     readonly CartItem: { readonly namespace: 'public' & NamespaceId; readonly model: 'CartItem' };
     readonly Category: { readonly namespace: 'public' & NamespaceId; readonly model: 'Category' };
     readonly Coupon: { readonly namespace: 'public' & NamespaceId; readonly model: 'Coupon' };
+    readonly NewsletterSubscription: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'NewsletterSubscription';
+    };
     readonly Order: { readonly namespace: 'public' & NamespaceId; readonly model: 'Order' };
     readonly OrderItem: { readonly namespace: 'public' & NamespaceId; readonly model: 'OrderItem' };
     readonly Permission: {
@@ -2699,6 +2751,45 @@ type ContractBase = Omit<
                 readonly updatedAt: { readonly column: 'updatedAt' };
                 readonly usedCount: { readonly column: 'usedCount' };
                 readonly value: { readonly column: 'value' };
+              };
+            };
+          };
+          readonly NewsletterSubscription: {
+            readonly fields: {
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly email: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly subscribedAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+            };
+            readonly relations: Record<string, never>;
+            readonly storage: {
+              readonly table: 'NewsletterSubscription';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly createdAt: { readonly column: 'createdAt' };
+                readonly email: { readonly column: 'email' };
+                readonly id: { readonly column: 'id' };
+                readonly subscribedAt: { readonly column: 'subscribedAt' };
               };
             };
           };
@@ -3944,6 +4035,30 @@ type ContractBase = Omit<
           readonly ref: {
             readonly entry: 'Coupon';
             readonly field: 'updatedAt';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly ref: {
+            readonly entry: 'NewsletterSubscription';
+            readonly field: 'createdAt';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly ref: {
+            readonly entry: 'NewsletterSubscription';
+            readonly field: 'subscribedAt';
             readonly namespace: 'public';
           };
         },
