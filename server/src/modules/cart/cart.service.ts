@@ -4,9 +4,12 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { CartDao } from './dao/cart.dao';
+import { validateCouponForCart } from './domain/cart.domain';
 import type { AddCartItemDto } from './dto/add-cart-item.dto';
+import type { ApplyCouponDto } from './dto/apply-coupon.dto';
 import type { UpdateCartItemDto } from './dto/update-cart-item.dto';
 import type { CartOwner } from './interfaces/cart-owner.interface';
+import type { CartRecord } from './interfaces/cart-records.interface';
 import type { CartResponse } from './interfaces/cart-responses.interface';
 import { mapCartToResponse } from './mappers/cart.mapper';
 
@@ -67,7 +70,10 @@ export class CartService {
     }
 
     const updated = await this.cartDao.findCartByOwner(owner);
-    return mapCartToResponse(updated ?? { ...cart, items: [] });
+    const synced = await this.clearInvalidCouponIfNeeded(
+      updated ?? { ...cart, items: [] },
+    );
+    return mapCartToResponse(synced);
   }
 
   async removeItem(owner: CartOwner, itemId: number): Promise<CartResponse> {
@@ -84,7 +90,67 @@ export class CartService {
     await this.cartDao.deleteCartItem(item.id);
 
     const updated = await this.cartDao.findCartByOwner(owner);
-    return mapCartToResponse(updated ?? { ...cart, items: [] });
+    const synced = await this.clearInvalidCouponIfNeeded(
+      updated ?? { ...cart, items: [] },
+    );
+    return mapCartToResponse(synced);
+  }
+
+  async applyCoupon(
+    owner: CartOwner,
+    dto: ApplyCouponDto,
+  ): Promise<CartResponse> {
+    const coupon = await this.cartDao.findCouponByCode(dto.code);
+
+    if (!coupon) {
+      this.throwInvalidCoupon('El cupón ingresado no existe.');
+    }
+
+    const cart = await this.cartDao.findCartByOwner(owner);
+    const subtotal = cart
+      ? cart.items.reduce(
+          (sum, item) => sum + item.variant.price * item.quantity,
+          0,
+        )
+      : 0;
+
+    const validationError = validateCouponForCart(coupon, subtotal);
+    if (validationError || !cart) {
+      this.throwInvalidCoupon(
+        validationError ?? 'No se puede aplicar un cupón a un carrito vacío.',
+      );
+    }
+
+    await this.cartDao.setCartCoupon(cart.id, coupon.id);
+
+    const updated = await this.cartDao.findCartByOwner(owner);
+    return mapCartToResponse(updated ?? { ...cart, coupon });
+  }
+
+  async removeCoupon(owner: CartOwner): Promise<CartResponse> {
+    const cart = await this.cartDao.getOrCreateCart(owner);
+    if (cart.coupon !== null) {
+      await this.cartDao.setCartCoupon(cart.id, null);
+    }
+    const updated = await this.cartDao.findCartByOwner(owner);
+    return mapCartToResponse(updated ?? { ...cart, coupon: null });
+  }
+
+  private async clearInvalidCouponIfNeeded(
+    cart: CartRecord,
+  ): Promise<CartRecord> {
+    if (!cart.coupon) {
+      return cart;
+    }
+    const subtotal = cart.items.reduce(
+      (sum, item) => sum + item.variant.price * item.quantity,
+      0,
+    );
+    if (validateCouponForCart(cart.coupon, subtotal) !== null) {
+      await this.cartDao.setCartCoupon(cart.id, null);
+      return { ...cart, coupon: null };
+    }
+    return cart;
   }
 
   private throwStockExceeded(requested: number, available: number): never {
@@ -95,6 +161,16 @@ export class CartService {
         quantity: [
           `La cantidad solicitada (${requested}) supera el stock disponible (${available}).`,
         ],
+      },
+    });
+  }
+
+  private throwInvalidCoupon(message: string): never {
+    throw new UnprocessableEntityException({
+      statusCode: 422,
+      message,
+      errors: {
+        code: [message],
       },
     });
   }

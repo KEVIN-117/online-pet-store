@@ -12,15 +12,26 @@ import type {
   CartItemRecord,
   CartRecord,
   CartVariantRecord,
+  CouponRecord,
 } from '../src/modules/cart/interfaces/cart-records.interface';
 
-function createInMemoryCartDao(variants: CartVariantRecord[]) {
+function createInMemoryCartDao(
+  variants: CartVariantRecord[],
+  coupons: CouponRecord[] = [],
+) {
   let nextCartId = 1;
   let nextItemId = 1;
   const variantById = new Map(variants.map((v) => [v.id, v]));
+  const couponByCode = new Map(coupons.map((c) => [c.code, c]));
+  const couponById = new Map(coupons.map((c) => [c.id, c]));
   const carts = new Map<
     number,
-    { id: number; userId: number | null; sessionId: string | null }
+    {
+      id: number;
+      userId: number | null;
+      sessionId: string | null;
+      couponId: number | null;
+    }
   >();
   const items = new Map<
     number,
@@ -31,6 +42,7 @@ function createInMemoryCartDao(variants: CartVariantRecord[]) {
     id: number;
     userId: number | null;
     sessionId: string | null;
+    couponId: number | null;
   }): CartRecord {
     const cartItems: CartItemRecord[] = [];
     for (const item of items.values()) {
@@ -40,7 +52,14 @@ function createInMemoryCartDao(variants: CartVariantRecord[]) {
       cartItems.push({ ...item, variant });
     }
     cartItems.sort((a, b) => a.id - b.id);
-    return { ...cart, items: cartItems };
+    return {
+      id: cart.id,
+      userId: cart.userId,
+      sessionId: cart.sessionId,
+      coupon:
+        cart.couponId !== null ? (couponById.get(cart.couponId) ?? null) : null,
+      items: cartItems,
+    };
   }
 
   function findRawCart(owner: CartOwner) {
@@ -64,6 +83,7 @@ function createInMemoryCartDao(variants: CartVariantRecord[]) {
         id: nextCartId++,
         userId: owner.type === 'user' ? owner.userId : null,
         sessionId: owner.type === 'guest' ? owner.sessionId : null,
+        couponId: null,
       };
       carts.set(created.id, created);
       return hydrateCart(created);
@@ -130,6 +150,15 @@ function createInMemoryCartDao(variants: CartVariantRecord[]) {
     deleteCartItem: jest.fn(async (itemId: number) => {
       items.delete(itemId);
     }),
+    findCouponByCode: jest.fn(async (code: string) => {
+      return couponByCode.get(code) ?? null;
+    }),
+    setCartCoupon: jest.fn(async (cartId: number, couponId: number | null) => {
+      const cart = carts.get(cartId);
+      if (cart) {
+        cart.couponId = couponId;
+      }
+    }),
   };
 }
 
@@ -138,44 +167,72 @@ describe('Cart (/api/v1/cart) (e2e)', () => {
   const tokenService = new TokenService('test-e2e-cart-jwt-secret-32-chars!!');
 
   beforeEach(async () => {
-    const dao = createInMemoryCartDao([
-      {
-        id: 10,
-        productId: 1,
-        productName: 'Snack Perro',
-        productSlug: 'snack-perro',
-        productActive: true,
-        presentation: '250 g',
-        sku: 'SNK-250',
-        price: 1999,
-        stock: 5,
-        imageUrl: null,
-      },
-      {
-        id: 11,
-        productId: 2,
-        productName: 'Croquetas Premium',
-        productSlug: 'croquetas-premium',
-        productActive: true,
-        presentation: '5 kg',
-        sku: 'CRQ-5KG',
-        price: 4999,
-        stock: 5,
-        imageUrl: 'https://cdn.petshop.local/crq.jpg',
-      },
-      {
-        id: 12,
-        productId: 3,
-        productName: 'Producto Inactivo',
-        productSlug: 'producto-inactivo',
-        productActive: false,
-        presentation: '1 kg',
-        sku: 'INA-1KG',
-        price: 1000,
-        stock: 10,
-        imageUrl: null,
-      },
-    ]);
+    const dao = createInMemoryCartDao(
+      [
+        {
+          id: 10,
+          productId: 1,
+          productName: 'Snack Perro',
+          productSlug: 'snack-perro',
+          productActive: true,
+          presentation: '250 g',
+          sku: 'SNK-250',
+          price: 1999,
+          stock: 5,
+          imageUrl: null,
+        },
+        {
+          id: 11,
+          productId: 2,
+          productName: 'Croquetas Premium',
+          productSlug: 'croquetas-premium',
+          productActive: true,
+          presentation: '5 kg',
+          sku: 'CRQ-5KG',
+          price: 4999,
+          stock: 5,
+          imageUrl: 'https://cdn.petshop.local/crq.jpg',
+        },
+        {
+          id: 12,
+          productId: 3,
+          productName: 'Producto Inactivo',
+          productSlug: 'producto-inactivo',
+          productActive: false,
+          presentation: '1 kg',
+          sku: 'INA-1KG',
+          price: 1000,
+          stock: 10,
+          imageUrl: null,
+        },
+      ],
+      [
+        {
+          id: 1,
+          code: 'BIENVENIDA10',
+          type: 'percent',
+          value: 10,
+          minPurchase: 5000,
+          maxUses: 10,
+          usedCount: 0,
+          active: true,
+          startsAt: new Date(Date.now() - 60_000),
+          expiresAt: new Date(Date.now() + 86_400_000),
+        },
+        {
+          id: 2,
+          code: 'VENCIDO',
+          type: 'fixed',
+          value: 500,
+          minPurchase: 0,
+          maxUses: null,
+          usedCount: 0,
+          active: true,
+          startsAt: new Date(Date.now() - 86_400_000 * 2),
+          expiresAt: new Date(Date.now() - 10_000),
+        },
+      ],
+    );
 
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
@@ -345,5 +402,111 @@ describe('Cart (/api/v1/cart) (e2e)', () => {
       .expect(200);
 
     expect(removed.body.items).toEqual([]);
+  });
+
+  it('SRV-007: POST/DELETE /api/v1/cart/coupon aplica cupón vigente, rechaza vencido y bajo mínimo (422), exige sesión (401) y quita cupón', async () => {
+    // Sin sesión -> 401
+    await request(app.getHttpServer())
+      .post('/api/v1/cart/coupon')
+      .send({ code: 'BIENVENIDA10' })
+      .expect(401);
+    await request(app.getHttpServer())
+      .delete('/api/v1/cart/coupon')
+      .expect(401);
+
+    // Crear carrito invitado con subtotal 4999 (< minPurchase 5000)
+    const cartRes = await request(app.getHttpServer())
+      .post('/api/v1/cart/items')
+      .send({ variantId: 11, quantity: 1 })
+      .expect(201);
+    const sessionId = cartRes.body.sessionId as string;
+
+    // C3: subtotal 4999 < 5000 -> 422 con errors.code
+    const underMin = await request(app.getHttpServer())
+      .post('/api/v1/cart/coupon')
+      .set('X-Cart-Session', sessionId)
+      .send({ code: 'bienvenida10' })
+      .expect(422);
+    expect(underMin.body.errors.code[0]).toMatch(/mínimo/i);
+
+    // C2: cupón inexistente -> 422 con errors.code
+    const nonexistent = await request(app.getHttpServer())
+      .post('/api/v1/cart/coupon')
+      .set('X-Cart-Session', sessionId)
+      .send({ code: 'NOEXISTE' })
+      .expect(422);
+    expect(nonexistent.body.errors.code[0]).toMatch(/no existe/i);
+
+    // C2: cupón vencido -> 422 con errors.code
+    const expired = await request(app.getHttpServer())
+      .post('/api/v1/cart/coupon')
+      .set('X-Cart-Session', sessionId)
+      .send({ code: 'VENCIDO' })
+      .expect(422);
+    expect(expired.body.errors.code[0]).toMatch(/vencido/i);
+
+    // Subir subtotal a 9998 (>= 5000) y aplicar BIENVENIDA10 (case-insensitive)
+    await request(app.getHttpServer())
+      .post('/api/v1/cart/items')
+      .set('X-Cart-Session', sessionId)
+      .send({ variantId: 11, quantity: 1 })
+      .expect(201);
+
+    const applied = await request(app.getHttpServer())
+      .post('/api/v1/cart/coupon')
+      .set('X-Cart-Session', sessionId)
+      .send({ code: ' bienvenida10 ' })
+      .expect(200);
+
+    expect(applied.body.subtotal).toBe(9998);
+    expect(applied.body.discount).toBe(1000); // round(9998 * 0.10) = 1000
+    expect(applied.body.shipping).toBe(0);
+    expect(applied.body.total).toBe(8998);
+    expect(applied.body.coupon.code).toBe('BIENVENIDA10');
+
+    // C5: bajar cantidad a 1 (subtotal 4999 < 5000) -> desasocia cupón y cobra envío 499
+    const itemId = applied.body.items[0].id as number;
+    const lowered = await request(app.getHttpServer())
+      .patch(`/api/v1/cart/items/${itemId}`)
+      .set('X-Cart-Session', sessionId)
+      .send({ quantity: 1 })
+      .expect(200);
+
+    expect(lowered.body.coupon).toBeNull();
+    expect(lowered.body.discount).toBe(0);
+    expect(lowered.body.shipping).toBe(499);
+    expect(lowered.body.total).toBe(5498);
+
+    // Volver a subir cantidad y aplicar cupón para probar C4 (quitar + idempotencia)
+    await request(app.getHttpServer())
+      .patch(`/api/v1/cart/items/${itemId}`)
+      .set('X-Cart-Session', sessionId)
+      .send({ quantity: 2 })
+      .expect(200);
+
+    await request(app.getHttpServer())
+      .post('/api/v1/cart/coupon')
+      .set('X-Cart-Session', sessionId)
+      .send({ code: 'BIENVENIDA10' })
+      .expect(200);
+
+    // C4: quitar cupón -> 200, discount=0, coupon=null
+    const removedCoupon = await request(app.getHttpServer())
+      .delete('/api/v1/cart/coupon')
+      .set('X-Cart-Session', sessionId)
+      .expect(200);
+
+    expect(removedCoupon.body.coupon).toBeNull();
+    expect(removedCoupon.body.discount).toBe(0);
+    expect(removedCoupon.body.total).toBe(9998);
+
+    // C4: DELETE idempotente sin cupón aplicado -> 200
+    const removedAgain = await request(app.getHttpServer())
+      .delete('/api/v1/cart/coupon')
+      .set('X-Cart-Session', sessionId)
+      .expect(200);
+
+    expect(removedAgain.body.coupon).toBeNull();
+    expect(removedAgain.body.discount).toBe(0);
   });
 });

@@ -147,11 +147,29 @@ model RefreshToken {
   createdAt DateTime  @default(now()) @onCreate(now())
 }
 
+model Coupon {
+  id          Int                @id @default(autoincrement())
+  code        String             @unique
+  type        String
+  value       Int
+  minPurchase Int                @default(0)
+  maxUses     Int?
+  usedCount   Int                @default(0)
+  active      Boolean            @default(true)
+  startsAt    DateTime?
+  expiresAt   DateTime?
+  carts       Cart[]
+  createdAt   DateTime           @default(now()) @onCreate(now())
+  updatedAt   temporal.UpdatedAt
+}
+
 model Cart {
   id        Int                @id @default(autoincrement())
   userId    Int?               @unique
   user      User?              @relation(fields: [userId], references: [id], onDelete: Cascade)
   sessionId String?            @unique
+  couponId  Int?
+  coupon    Coupon?            @relation(fields: [couponId], references: [id], onDelete: SetNull)
   items     CartItem[]
   createdAt DateTime           @default(now()) @onCreate(now())
   updatedAt temporal.UpdatedAt
