@@ -1,2 +1,9 @@
 .idea
 /db
+/data/
+
+# Environment variables (nunca commitear secretos)
+.env
+.env.local
+.env.*.local
+!.env.example

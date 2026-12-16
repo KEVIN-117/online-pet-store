@@ -1,61 +1,108 @@
-version: "7.0"
-
 services:
   db:
-    image: postgres
+    image: postgres:17-alpine
     ports:
-      - "5432:5432"
+      - "${POSTGRES_PORT:-5432}:5432"
     environment:
-      - POSTGRES_USER=postgres
-      - POSTGRES_PASSWORD=postgres
-      - POSTGRES_DB=server
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en .env}
+      POSTGRES_DB: ${POSTGRES_DB:-pet_store}
     volumes:
-      - ./data/db:/var/lib/postgresql/data
+      - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD", "pg_isready", "-U", "postgres"]
-      interval: 10s
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-pet_store}"]
+      interval: 5s
       timeout: 5s
-      retries: 5
+      retries: 10
+      start_period: 5s
     init: true
 
   cache:
-    image: redis
+    image: redis:7-alpine
     ports:
-      - "6379:6379"
-    environment:
-      - REDIS_HOST=cache
-      - REDIS_PORT=6379
+      - "${REDIS_PORT:-6379}:6379"
     volumes:
-      - ./data/cache:/usr/local/etc/redis
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+    init: true
 
   server:
     build: ./server
     ports:
-      - "3001:3001"
+      - "${SERVER_PORT:-3001}:${SERVER_PORT:-3001}"
     depends_on:
-      - db
-      - cache
+      db:
+        condition: service_healthy
+      cache:
+        condition: service_healthy
     environment:
-      - TOKEN_SECRET=KuJcCQ0is27L/z926N9bzAdoKtkMBhkHxvR84wPBW8Q=
-      - DATABASE_URL=postgresql://postgres:postgres@db:5432/server?schema=public
-      - PORT=3001
-      - NODE_ENV=production
+      NODE_ENV: ${NODE_ENV:-development}
+      PORT: ${SERVER_PORT:-3001}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en .env}@db:5432/${POSTGRES_DB:-pet_store}?schema=public
+      REDIS_HOST: cache
+      REDIS_PORT: 6379
+      RUN_MIGRATIONS: ${RUN_MIGRATIONS:-true}
+      TOKEN_SECRET: ${TOKEN_SECRET:?Define TOKEN_SECRET en .env}
+      ACCESS_TOKEN_TTL_SECONDS: ${ACCESS_TOKEN_TTL_SECONDS:-900}
+      REFRESH_TOKEN_TTL_MS: ${REFRESH_TOKEN_TTL_MS:-604800000}
+      REFRESH_TOKEN_COOKIE_NAME: ${REFRESH_TOKEN_COOKIE_NAME:-refresh_token}
+      REFRESH_TOKEN_COOKIE_PATH: ${REFRESH_TOKEN_COOKIE_PATH:-/api/v1/auth}
+      DEFAULT_USER_ROLE_SLUG: ${DEFAULT_USER_ROLE_SLUG:-customer}
+      RBAC_CACHE_TTL_MS: ${RBAC_CACHE_TTL_MS:-60000}
+      AUTH_THROTTLE_TTL_MS: ${AUTH_THROTTLE_TTL_MS:-60000}
+      AUTH_THROTTLE_LIMIT: ${AUTH_THROTTLE_LIMIT:-5}
+      ARGON2_MEMORY_COST: ${ARGON2_MEMORY_COST:-19456}
+      ARGON2_TIME_COST: ${ARGON2_TIME_COST:-2}
+      ARGON2_PARALLELISM: ${ARGON2_PARALLELISM:-1}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:3000,http://localhost:3001}
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "bun -e \"const r = await fetch('http://127.0.0.1:' + (process.env.PORT || '3001') + '/health'); process.exit(r.ok ? 0 : 1)\"",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
     develop:
       watch:
         - action: sync
-          path: ./server
-          target: /app
+          path: ./server/src
+          target: /app/src
 
   client:
     build: ./client
     ports:
-      - "3000:3000"
+      - "${CLIENT_PORT:-3000}:3000"
     depends_on:
-      - server
+      server:
+        condition: service_healthy
     environment:
-      - REACT_APP_SERVER_URL=http://server:3001
+      NODE_ENV: ${NODE_ENV:-development}
+      API_URL: http://server:${SERVER_PORT:-3001}
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:3001}
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "bun -e \"const r = await fetch('http://127.0.0.1:3000/'); process.exit(r.ok ? 0 : 1)\"",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
     develop:
       watch:
         - action: sync
-          path: ./client
-          target: /app
+          path: ./client/src
+          target: /app/src
+
+volumes:
+  pgdata: {}
+  redisdata: {}
