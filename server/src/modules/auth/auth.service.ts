@@ -6,6 +6,7 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { envs } from '../../core/config/envs';
+import { CartService } from '../cart/cart.service';
 import { AuthDao, isUniqueViolationError } from './dao/auth.dao';
 import {
   DUPLICATE_EMAIL_MESSAGE,
@@ -35,6 +36,7 @@ export class AuthService {
     private readonly passwordService: PasswordService,
     private readonly tokenService: TokenService,
     private readonly rbacCache: RbacCacheService,
+    private readonly cartService: CartService,
   ) {}
 
   async register(dto: RegisterDto): Promise<AuthSessionResult> {
@@ -92,7 +94,11 @@ export class AuthService {
     return this.issueSession(context, generateTokenFamilyId());
   }
 
-  async login(dto: LoginDto, clientIp?: string): Promise<AuthSessionResult> {
+  async login(
+    dto: LoginDto,
+    clientIp?: string,
+    guestCartSessionId?: string,
+  ): Promise<AuthSessionResult> {
     const user = await this.authDao.findUserByEmail(dto.email);
     const masked = maskEmailForAudit(dto.email);
 
@@ -117,6 +123,13 @@ export class AuthService {
     const context = await this.rbacCache.getUserAuthContext(user.id);
     if (!context || !context.active) {
       throw this.buildInvalidCredentialsError();
+    }
+
+    if (guestCartSessionId) {
+      await this.cartService.mergeGuestCartIntoUserCart(
+        guestCartSessionId,
+        context.id,
+      );
     }
 
     return this.issueSession(context, generateTokenFamilyId());

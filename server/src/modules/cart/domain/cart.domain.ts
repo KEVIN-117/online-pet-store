@@ -1,5 +1,10 @@
 import { randomBytes } from 'crypto';
 import type {
+  CartMergeGuestItem,
+  CartMergeInsertOp,
+  CartMergePlan,
+  CartMergeUpdateOp,
+  CartMergeUserItem,
   CartShippingConfig,
   CartTotalsInputItem,
   CartTotalsResult,
@@ -124,4 +129,52 @@ export function calculateCouponDiscount(
   }
 
   return 0;
+}
+
+export function planCartMerge(
+  userItems: CartMergeUserItem[],
+  guestItems: CartMergeGuestItem[],
+): CartMergePlan {
+  const userByVariant = new Map<number, CartMergeUserItem>(
+    userItems.map((item) => [item.variantId, item]),
+  );
+
+  const toUpdate: CartMergeUpdateOp[] = [];
+  const toInsert: CartMergeInsertOp[] = [];
+
+  for (const guestItem of guestItems) {
+    if (
+      !guestItem.productActive ||
+      guestItem.stock <= 0 ||
+      guestItem.quantity <= 0
+    ) {
+      continue;
+    }
+
+    const existing = userByVariant.get(guestItem.variantId);
+    if (existing) {
+      const mergedQuantity = Math.min(
+        existing.quantity + guestItem.quantity,
+        guestItem.stock,
+      );
+      if (mergedQuantity !== existing.quantity) {
+        toUpdate.push({
+          itemId: existing.id,
+          variantId: existing.variantId,
+          quantity: mergedQuantity,
+        });
+      }
+      continue;
+    }
+
+    const cappedQuantity = Math.min(guestItem.quantity, guestItem.stock);
+    if (cappedQuantity > 0) {
+      toInsert.push({
+        variantId: guestItem.variantId,
+        quantity: cappedQuantity,
+      });
+    }
+  }
+
+  return { toUpdate, toInsert };
 }

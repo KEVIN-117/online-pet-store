@@ -61,7 +61,12 @@ export class AuthController {
     @Req() req: AuthenticatedRequest,
     @Res({ passthrough: true }) res: Response,
   ): Promise<AuthTokenResponse> {
-    const result = await this.authService.login(dto, req.ip);
+    const guestCartSessionId = this.extractGuestCartSessionId(req);
+    const result = await this.authService.login(
+      dto,
+      req.ip,
+      guestCartSessionId,
+    );
     this.setRefreshCookie(res, result.refreshToken);
     return result.body;
   }
@@ -107,6 +112,19 @@ export class AuthController {
       throw new UnauthorizedException('Sesión requerida.');
     }
     return this.authService.me(req.auth.userId);
+  }
+
+  private extractGuestCartSessionId(
+    req: AuthenticatedRequest,
+  ): string | undefined {
+    const headerSession = req.headers?.['x-cart-session'];
+    const rawHeader = Array.isArray(headerSession)
+      ? headerSession[0]
+      : headerSession;
+    const cookies = req.cookies as Record<string, string> | undefined;
+    const rawCookie = cookies?.[envs.CART_SESSION_COOKIE_NAME];
+    const normalized = (rawHeader?.trim() || rawCookie?.trim() || '').trim();
+    return normalized.length > 0 ? normalized : undefined;
   }
 
   private setRefreshCookie(res: Response, token: string): void {

@@ -4,7 +4,10 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { CartDao } from './dao/cart.dao';
-import { validateCouponForCart } from './domain/cart.domain';
+import {
+  isValidCartSessionId,
+  validateCouponForCart,
+} from './domain/cart.domain';
 import type { AddCartItemDto } from './dto/add-cart-item.dto';
 import type { ApplyCouponDto } from './dto/apply-coupon.dto';
 import type { UpdateCartItemDto } from './dto/update-cart-item.dto';
@@ -134,6 +137,29 @@ export class CartService {
     }
     const updated = await this.cartDao.findCartByOwner(owner);
     return mapCartToResponse(updated ?? { ...cart, coupon: null });
+  }
+
+  async mergeGuestCartIntoUserCart(
+    guestSessionId: string | undefined,
+    userId: number,
+  ): Promise<void> {
+    const normalized = guestSessionId?.trim() ?? '';
+    if (!isValidCartSessionId(normalized)) {
+      return;
+    }
+
+    const merged = await this.cartDao.mergeGuestCartToUser(normalized, userId);
+    if (!merged) {
+      return;
+    }
+
+    const userCart = await this.cartDao.findCartByOwner({
+      type: 'user',
+      userId,
+    });
+    if (userCart) {
+      await this.clearInvalidCouponIfNeeded(userCart);
+    }
   }
 
   private async clearInvalidCouponIfNeeded(

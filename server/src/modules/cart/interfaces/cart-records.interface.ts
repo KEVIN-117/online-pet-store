@@ -68,3 +68,32 @@ export type AddCartItemOutcome =
   | { status: 'ok' }
   | { status: 'not_found' }
   | { status: 'stock_exceeded'; requested: number; available: number };
+
+export interface CartMergeUserItem {
+  id: number;
+  variantId: number;
+  quantity: number;
+}
+
+export interface CartMergeGuestItem {
+  variantId: number;
+  quantity: number;
+  stock: number;
+  productActive: boolean;
+}
+
+export interface CartMergeUpdateOp {
+  itemId: number;
+  variantId: number;
+  quantity: number;
+}
+
+export interface CartMergeInsertOp {
+  variantId: number;
+  quantity: number;
+}
+
+export interface CartMergePlan {
+  toUpdate: CartMergeUpdateOp[];
+  toInsert: CartMergeInsertOp[];
+}

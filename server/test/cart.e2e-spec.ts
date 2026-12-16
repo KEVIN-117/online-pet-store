@@ -4,8 +4,11 @@ import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/app.setup';
 import { PrismaService } from '../src/core/prisma/prisma.service';
+import { AuthDao } from '../src/modules/auth/dao/auth.dao';
+import { PasswordService } from '../src/modules/auth/domain/password.service';
 import { TokenService } from '../src/modules/auth/domain/token.service';
 import { CartDao } from '../src/modules/cart/dao/cart.dao';
+import { planCartMerge } from '../src/modules/cart/domain/cart.domain';
 import type { CartOwner } from '../src/modules/cart/interfaces/cart-owner.interface';
 import type {
   AddCartItemOutcome,
@@ -159,6 +162,88 @@ function createInMemoryCartDao(
         cart.couponId = couponId;
       }
     }),
+    mergeGuestCartToUser: jest.fn(
+      async (guestSessionId: string, userId: number) => {
+        const guestCart = findRawCart({
+          type: 'guest',
+          sessionId: guestSessionId,
+          isNewSession: false,
+        });
+        if (!guestCart) {
+          return false;
+        }
+
+        const rawGuestItems = Array.from(items.values()).filter(
+          (i) => i.cartId === guestCart.id,
+        );
+        if (rawGuestItems.length === 0 && guestCart.couponId === null) {
+          carts.delete(guestCart.id);
+          return false;
+        }
+
+        let userCart = findRawCart({ type: 'user', userId });
+        if (!userCart) {
+          userCart = {
+            id: nextCartId++,
+            userId,
+            sessionId: null,
+            couponId: null,
+          };
+          carts.set(userCart.id, userCart);
+        }
+
+        const rawUserItems = Array.from(items.values()).filter(
+          (i) => i.cartId === userCart.id,
+        );
+
+        const guestWithStock = rawGuestItems
+          .map((item) => {
+            const variant = variantById.get(item.variantId);
+            if (!variant) return null;
+            return {
+              variantId: item.variantId,
+              quantity: item.quantity,
+              stock: variant.stock,
+              productActive: variant.productActive,
+            };
+          })
+          .filter((v): v is NonNullable<typeof v> => v !== null);
+
+        const plan = planCartMerge(
+          rawUserItems.map((i) => ({
+            id: i.id,
+            variantId: i.variantId,
+            quantity: i.quantity,
+          })),
+          guestWithStock,
+        );
+
+        for (const op of plan.toUpdate) {
+          const item = items.get(op.itemId);
+          if (item) item.quantity = op.quantity;
+        }
+
+        for (const op of plan.toInsert) {
+          const id = nextItemId++;
+          items.set(id, {
+            id,
+            cartId: userCart.id,
+            variantId: op.variantId,
+            quantity: op.quantity,
+          });
+        }
+
+        if (userCart.couponId === null && guestCart.couponId !== null) {
+          userCart.couponId = guestCart.couponId;
+        }
+
+        for (const gi of rawGuestItems) {
+          items.delete(gi.id);
+        }
+        carts.delete(guestCart.id);
+        return true;
+      },
+    ),
   };
 }
 
@@ -234,6 +319,37 @@ describe('Cart (/api/v1/cart) (e2e)', () => {
       ],
     );
 
+    const passwordService = new PasswordService();
+    const userPasswordHash = await passwordService.hash('Password123!');
+    const authDao = {
+      findUserByEmail: jest.fn(async (email: string) =>
+        email === 'ana@petshop.local'
+          ? {
+              id: 42,
+              name: 'Ana Pérez',
+              email: 'ana@petshop.local',
+              passwordHash: userPasswordHash,
+              active: true,
+              permissionVersion: 1,
+            }
+          : null,
+      ),
+      getUserAuthContext: jest.fn(async (userId: number) =>
+        userId === 42
+          ? {
+              id: 42,
+              name: 'Ana Pérez',
+              email: 'ana@petshop.local',
+              active: true,
+              permissionVersion: 1,
+              roles: ['customer'],
+              permissions: ['cart:manage:own'],
+            }
+          : null,
+      ),
+      createRefreshToken: jest.fn(async () => undefined),
+    };
+
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
     })
@@ -241,6 +357,8 @@ describe('Cart (/api/v1/cart) (e2e)', () => {
       .useValue({ onModuleDestroy: jest.fn() })
       .overrideProvider(TokenService)
       .useValue(tokenService)
+      .overrideProvider(AuthDao)
+      .useValue(authDao)
       .overrideProvider(CartDao)
       .useValue(dao)
       .compile();
@@ -508,5 +626,79 @@ describe('Cart (/api/v1/cart) (e2e)', () => {
 
     expect(removedAgain.body.coupon).toBeNull();
     expect(removedAgain.body.discount).toBe(0);
+  });
+
+  it('SRV-008: POST /api/v1/auth/login con X-Cart-Session fusiona cantidades (2+1=3), acota al stock (5), elimina carrito invitado y no fusiona en 422', async () => {
+    const userToken = tokenService.signAccessToken({ sub: 42, permVersion: 1 });
+
+    // Usuario 42 ya tiene 1 unidad de variante 10 (stock 5) y 3 de variante 11 (stock 5)
+    await request(app.getHttpServer())
+      .post('/api/v1/cart/items')
+      .set('Authorization', `Bearer ${userToken}`)
+      .send({ variantId: 10, quantity: 1 })
+      .expect(201);
+    await request(app.getHttpServer())
+      .post('/api/v1/cart/items')
+      .set('Authorization', `Bearer ${userToken}`)
+      .send({ variantId: 11, quantity: 3 })
+      .expect(201);
+
+    // Invitado agrega 2 unidades de variante 10 y 4 unidades de variante 11 (3+4=7 > stock 5)
+    const guestRes = await request(app.getHttpServer())
+      .post('/api/v1/cart/items')
+      .send({ variantId: 10, quantity: 2 })
+      .expect(201);
+    const guestSession = guestRes.body.sessionId as string;
+
+    await request(app.getHttpServer())
+      .post('/api/v1/cart/items')
+      .set('X-Cart-Session', guestSession)
+      .send({ variantId: 11, quantity: 4 })
+      .expect(201);
+
+    // Seguridad: login fallido (422) NO fusiona ni elimina el carrito invitado
+    await request(app.getHttpServer())
+      .post('/api/v1/auth/login')
+      .set('X-Cart-Session', guestSession)
+      .send({ email: 'ana@petshop.local', password: 'WrongPassword!' })
+      .expect(422);
+
+    const guestStillIntact = await request(app.getHttpServer())
+      .get('/api/v1/cart')
+      .set('X-Cart-Session', guestSession)
+      .expect(200);
+    expect(guestStillIntact.body.itemCount).toBe(6);
+
+    // Login exitoso con X-Cart-Session -> fusiona carritos y elimina el de invitado
+    const loginRes = await request(app.getHttpServer())
+      .post('/api/v1/auth/login')
+      .set('X-Cart-Session', guestSession)
+      .send({ email: 'ana@petshop.local', password: 'Password123!' })
+      .expect(200);
+
+    const accessToken = loginRes.body.accessToken as string;
+
+    // Verificar carrito del usuario: variante 10 = 1+2 = 3, variante 11 = min(3+4, 5) = 5
+    const mergedCart = await request(app.getHttpServer())
+      .get('/api/v1/cart')
+      .set('Authorization', `Bearer ${accessToken}`)
+      .expect(200);
+
+    const qtyByVariant = new Map<number, number>(
+      (
+        mergedCart.body.items as Array<{ variantId: number; quantity: number }>
+      ).map((i) => [i.variantId, i.quantity]),
+    );
+    expect(qtyByVariant.get(10)).toBe(3);
+    expect(qtyByVariant.get(11)).toBe(5);
+    expect(mergedCart.body.itemCount).toBe(8);
+
+    // Carrito de invitado fue eliminado (consultar con la sesión anterior devuelve vacío)
+    const guestAfterMerge = await request(app.getHttpServer())
+      .get('/api/v1/cart')
+      .set('X-Cart-Session', guestSession)
+      .expect(200);
+    expect(guestAfterMerge.body.items).toEqual([]);
+    expect(guestAfterMerge.body.itemCount).toBe(0);
   });
 });
