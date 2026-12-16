@@ -41,4 +41,7 @@ label "prio:baja"  "C2E0C6" "Prioridad baja"
 # Otros
 label "security" "B60205" "Afecta datos, permisos, pagos o autenticación"
 
+# Verificación
+label "integrity:reviewed" "5319E7" "Alertas de integridad de tests revisadas y justificadas en el PR"
+
 echo "Etiquetas listas."
