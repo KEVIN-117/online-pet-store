@@ -83,6 +83,8 @@ function createFake(options: {
 
   const windows: string[] = [];
   const events: string[] = [];
+  const poolUsesInsideTransaction: string[] = [];
+  let insideTransaction = false;
   const allQueries: string[] = [];
   let orderReads = 0;
 
@@ -289,9 +291,13 @@ function createFake(options: {
         cartItems: cloneTable(state.cartItems),
         carts: cloneTable(state.carts),
       };
+      insideTransaction = true;
       try {
-        return await callback(tx);
+        const result = await callback(tx);
+        insideTransaction = false;
+        return result;
       } catch (error) {
+        insideTransaction = false;
         state.variants.clear();
         snapshot.variants.forEach((v, k) => state.variants.set(k, v));
         state.coupons.clear();
@@ -308,8 +314,23 @@ function createFake(options: {
     orm: tx.orm,
   };
 
-  const prisma = { client, orm: tx.orm } as unknown as PrismaService;
-  return { state, windows, events, allQueries, dao: new OrderDao(prisma) };
+  const prisma = {
+    client,
+    get orm() {
+      if (insideTransaction) {
+        poolUsesInsideTransaction.push('orm');
+      }
+      return tx.orm;
+    },
+  } as unknown as PrismaService;
+  return {
+    state,
+    windows,
+    events,
+    allQueries,
+    poolUsesInsideTransaction,
+    dao: new OrderDao(prisma),
+  };
 }
 
 const INPUT: CreateOrderTransactionInput = {
@@ -427,6 +448,40 @@ describe('OrderDao.createOrderFromCart (serialización por usuario)', () => {
     });
 
     expect(outcome.status).toBe('idempotent_replay');
+  });
+});
+
+describe('OrderDao.createOrderFromCart (conexiones del pool)', () => {
+  it('el replay detectado dentro de la transacción no usa this.prisma hasta después del commit', async () => {
+    const { dao, poolUsesInsideTransaction } = createFake({
+      onOrderRead: (s, reads) => {
+        if (reads === 2) {
+          s.orders.set(7, {
+            id: 7,
+            orderNumber: 'PS-2026-000007',
+            userId: 10,
+            addressId: 1,
+            couponId: null,
+            idempotencyKey: 'key-1',
+            status: 'confirmed',
+            paymentMethod: 'qr',
+            subtotal: 1,
+            discount: 0,
+            shipping: 0,
+            total: 1,
+            createdAt: new Date(),
+          });
+        }
+      },
+    });
+
+    const outcome = await dao.createOrderFromCart({
+      ...INPUT,
+      idempotencyKey: 'key-1',
+    });
+
+    expect(outcome.status).toBe('idempotent_replay');
+    expect(poolUsesInsideTransaction).toEqual([]);
   });
 });
 

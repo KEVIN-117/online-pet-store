@@ -19,6 +19,8 @@ import {
 import type {
   AddressRecord,
   CheckoutRejection,
+  CheckoutTransactionResult,
+  FindOrdersOptions,
   CreateOrderOutcome,
   CreateOrderTransactionInput,
   InsufficientStockItem,
@@ -114,7 +116,8 @@ export class OrderDao {
     }
 
     try {
-      const outcome = await this.runCheckoutTransaction(input);
+      const transactionResult = await this.runCheckoutTransaction(input);
+      const outcome = await this.resolveTransactionResult(transactionResult);
       if (
         input.idempotencyKey !== null &&
         outcome.status !== 'created' &&
@@ -143,12 +146,25 @@ export class OrderDao {
     }
   }
 
+  private async resolveTransactionResult(
+    result: CheckoutTransactionResult,
+  ): Promise<CreateOrderOutcome> {
+    if (result.status !== 'replay') {
+      return result;
+    }
+    const order = await this.findOrderById(result.orderId);
+    if (!order) {
+      throw new Error(`Pedido ${result.orderId} no encontrado tras el replay`);
+    }
+    return { status: 'idempotent_replay', order };
+  }
+
   private async runCheckoutTransaction(
     input: CreateOrderTransactionInput,
-  ): Promise<CreateOrderOutcome> {
+  ): Promise<CheckoutTransactionResult> {
     try {
       return await this.prisma.client.transaction(
-        async (tx): Promise<CreateOrderOutcome> => {
+        async (tx): Promise<CheckoutTransactionResult> => {
           // Serializa los checkouts del mismo usuario: evita pedidos duplicados
           // y replays concurrentes que lean antes del commit del primero.
           await tx.execute(
@@ -164,10 +180,7 @@ export class OrderDao {
               idempotencyKey: input.idempotencyKey,
             }).first();
             if (existingRaw) {
-              const hydrated = await this.hydrateOrder(existingRaw);
-              if (hydrated) {
-                return { status: 'idempotent_replay', order: hydrated };
-              }
+              return { status: 'replay', orderId: existingRaw.id };
             }
           }
 
@@ -472,11 +485,7 @@ export class OrderDao {
     return this.hydrateOrder(rawOrder);
   }
 
-  async findOrders(options: {
-    userId?: number;
-    page: number;
-    limit: number;
-  }): Promise<PaginatedOrdersRecord> {
+  async findOrders(options: FindOrdersOptions): Promise<PaginatedOrdersRecord> {
     const scope =
       options.userId !== undefined
         ? this.prisma.orm.public.Order.where({ userId: options.userId })

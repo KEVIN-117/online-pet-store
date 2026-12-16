@@ -121,3 +121,15 @@ export interface StoredOrderRow {
   total: number;
   createdAt: unknown;
 }
+
+export type IdempotencyKeyResult =
+  { valid: true; key: string | null } | { valid: false; message: string };
+
+export interface FindOrdersOptions {
+  userId?: number;
+  page: number;
+  limit: number;
+}
+
+export type CheckoutTransactionResult =
+  CreateOrderOutcome | { status: 'replay'; orderId: number };

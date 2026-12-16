@@ -1,4 +1,5 @@
 import type {
+  IdempotencyKeyResult,
   InsufficientStockItem,
   StockCheckCandidate,
 } from '../interfaces/order-records.interface';
@@ -34,9 +35,6 @@ export function findInsufficientStockItems(
 
   return failures;
 }
-
-export type IdempotencyKeyResult =
-  { valid: true; key: string | null } | { valid: false; message: string };
 
 export function normalizeIdempotencyKey(
   raw: string | undefined,

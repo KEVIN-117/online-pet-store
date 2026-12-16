@@ -114,6 +114,23 @@ describeWithDb('OrderDao contra PostgreSQL (e2e)', () => {
     return items.length;
   }
 
+  async function waitForBackendWaitingOnLock(): Promise<void> {
+    const deadline = Date.now() + 10_000;
+    while (Date.now() < deadline) {
+      const rows = await prisma.client.query(
+        prisma.client.raw
+          .sql`SELECT count(*)::int AS waiting FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = ${'Lock'} AND pid <> pg_backend_pid()`
+          .returnsRow({ waiting: { codecId: 'pg/int4@1', nullable: false } })
+          .build(),
+      );
+      if ((rows[0]?.waiting ?? 0) > 0) {
+        return;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    throw new Error('Ningún backend quedó esperando un lock en 10 s');
+  }
+
   beforeAll(async () => {
     const compiled = await Test.createTestingModule({
       imports: [PrismaModule],
@@ -349,13 +366,23 @@ describeWithDb('OrderDao contra PostgreSQL (e2e)', () => {
       markLocked();
       await gate;
     });
-    await locked;
+    await Promise.race([locked, blocker]);
 
-    const checkout = orderDao.createOrderFromCart(checkoutInput(userId));
-    await new Promise((resolve) => setTimeout(resolve, 500));
-    release();
+    const checkout = orderDao.createOrderFromCart(checkoutInput(userId)).then(
+      (value) => ({ ok: true as const, value }),
+      (error: unknown) => ({ ok: false as const, error }),
+    );
+    try {
+      await waitForBackendWaitingOnLock();
+    } finally {
+      release();
+    }
     await blocker;
-    const outcome = await checkout;
+    const settled = await checkout;
+    if (settled.ok === false) {
+      throw settled.error;
+    }
+    const outcome = settled.value;
 
     expect(outcome.status).toBe('insufficient_stock');
     if (outcome.status !== 'insufficient_stock') {
