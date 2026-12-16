@@ -75,6 +75,9 @@ const baseEnvsSchema = z.object({
         .map((item) => item.trim())
         .filter((item) => item.length > 0),
     ),
+  SHIPPING_FLAT_RATE_CENTS: z.coerce.number().int().min(0).default(499),
+  SHIPPING_FREE_THRESHOLD_CENTS: z.coerce.number().int().min(0).default(5000),
+  CART_SESSION_COOKIE_NAME: z.string().trim().min(1).default('cart_session'),
 });
 
 export function parseEnvs(rawEnv: Record<string, string | undefined>): IEnvs {

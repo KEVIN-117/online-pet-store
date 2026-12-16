@@ -28,6 +28,9 @@ describe('envs (multi-environment configuration)', () => {
       ARGON2_TIME_COST: '3',
       ARGON2_PARALLELISM: '2',
       CORS_ALLOWED_ORIGINS: 'https://petshop.app, https://admin.petshop.app',
+      SHIPPING_FLAT_RATE_CENTS: '600',
+      SHIPPING_FREE_THRESHOLD_CENTS: '7500',
+      CART_SESSION_COOKIE_NAME: 'ps_cart',
     });
 
     expect(config).toEqual({
@@ -50,6 +53,9 @@ describe('envs (multi-environment configuration)', () => {
         'https://petshop.app',
         'https://admin.petshop.app',
       ],
+      SHIPPING_FLAT_RATE_CENTS: 600,
+      SHIPPING_FREE_THRESHOLD_CENTS: 7500,
+      CART_SESSION_COOKIE_NAME: 'ps_cart',
     });
   });
 
@@ -61,6 +67,9 @@ describe('envs (multi-environment configuration)', () => {
     expect(config.REFRESH_TOKEN_COOKIE_NAME).toBe('refresh_token');
     expect(config.REFRESH_TOKEN_COOKIE_PATH).toBe('/api/v1/auth');
     expect(config.DEFAULT_USER_ROLE_SLUG).toBe('customer');
+    expect(config.SHIPPING_FLAT_RATE_CENTS).toBe(499);
+    expect(config.SHIPPING_FREE_THRESHOLD_CENTS).toBe(5000);
+    expect(config.CART_SESSION_COOKIE_NAME).toBe('cart_session');
   });
 
   it('en producción exige DATABASE_URL y TOKEN_SECRET de al menos 32 caracteres', () => {
