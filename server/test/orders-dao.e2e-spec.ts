@@ -1,0 +1,314 @@
+import { Test, TestingModule } from '@nestjs/testing';
+import { PrismaModule } from '../src/core/prisma/prisma.module';
+import { PrismaService } from '../src/core/prisma/prisma.service';
+import { OrderDao } from '../src/modules/orders/dao/order.dao';
+import { OrdersModule } from '../src/modules/orders/orders.module';
+import type { CreateOrderTransactionInput } from '../src/modules/orders/interfaces/order-records.interface';
+
+const describeWithDb = process.env['DATABASE_URL'] ? describe : describe.skip;
+
+describeWithDb('OrderDao contra PostgreSQL (e2e)', () => {
+  let moduleRef: TestingModule;
+  let prisma: PrismaService;
+  let orderDao: OrderDao;
+  const suffix = `${Date.now()}-${Math.floor(Math.random() * 10000)}`;
+
+  const userIds: number[] = [];
+  const couponIds: number[] = [];
+  const variantIds: number[] = [];
+  let petTypeId = 0;
+  let categoryId = 0;
+  let brandId = 0;
+  let productId = 0;
+  let sequence = 0;
+
+  function checkoutInput(userId: number): CreateOrderTransactionInput {
+    return {
+      userId,
+      idempotencyKey: null,
+      paymentMethod: 'qr',
+      shippingAddress: {
+        firstName: 'Ana',
+        lastName: 'Pérez',
+        email: `ana-${suffix}@petshop.local`,
+        phone: '+591 70000000',
+        city: 'La Paz',
+        address: 'Av. Arce 1234',
+        references: null,
+      },
+    };
+  }
+
+  async function createUser(): Promise<number> {
+    sequence += 1;
+    const user = await prisma.orm.public.User.create({
+      name: `Cliente ${sequence}`,
+      email: `orders-dao-${suffix}-${sequence}@petshop.local`,
+      passwordHash: 'x',
+    });
+    userIds.push(user.id);
+    return user.id;
+  }
+
+  async function createVariant(stock: number, price = 1000): Promise<number> {
+    sequence += 1;
+    const variant = await prisma.orm.public.ProductVariant.create({
+      productId,
+      presentation: '1 kg',
+      sku: `SKU-${suffix}-${sequence}`,
+      price,
+      stock,
+    });
+    variantIds.push(variant.id);
+    return variant.id;
+  }
+
+  async function createCoupon(
+    maxUses: number | null,
+    usedCount: number,
+  ): Promise<number> {
+    sequence += 1;
+    const coupon = await prisma.orm.public.Coupon.create({
+      code: `CUP-${suffix}-${sequence}`,
+      type: 'fixed',
+      value: 100,
+      minPurchase: 0,
+      maxUses,
+      usedCount,
+      active: true,
+    });
+    couponIds.push(coupon.id);
+    return coupon.id;
+  }
+
+  async function fillCart(
+    userId: number,
+    variantId: number,
+    quantity: number,
+    couponId: number | null = null,
+  ): Promise<void> {
+    const existing = await prisma.orm.public.Cart.where({ userId }).first();
+    const cart =
+      existing ?? (await prisma.orm.public.Cart.create({ userId, couponId }));
+    await prisma.orm.public.CartItem.create({
+      cartId: cart.id,
+      variantId,
+      quantity,
+    });
+  }
+
+  async function stockOf(variantId: number): Promise<number> {
+    const variant = await prisma.orm.public.ProductVariant.where({
+      id: variantId,
+    }).first();
+    return variant?.stock ?? -1;
+  }
+
+  async function cartItemCount(userId: number): Promise<number> {
+    const cart = await prisma.orm.public.Cart.where({ userId }).first();
+    if (!cart) {
+      return 0;
+    }
+    const items = await prisma.orm.public.CartItem.where({
+      cartId: cart.id,
+    }).all();
+    return items.length;
+  }
+
+  beforeAll(async () => {
+    moduleRef = await Test.createTestingModule({
+      imports: [PrismaModule, OrdersModule],
+    }).compile();
+    prisma = moduleRef.get(PrismaService);
+    orderDao = moduleRef.get(OrderDao);
+
+    const petType = await prisma.orm.public.PetType.create({
+      name: 'Perro',
+      slug: `perro-od-${suffix}`,
+      active: true,
+    });
+    petTypeId = petType.id;
+    const category = await prisma.orm.public.Category.create({
+      name: 'Alimento',
+      slug: `alimento-od-${suffix}`,
+      petTypeId,
+    });
+    categoryId = category.id;
+    const brand = await prisma.orm.public.Brand.create({
+      name: 'PetChoice',
+      slug: `petchoice-od-${suffix}`,
+    });
+    brandId = brand.id;
+    const product = await prisma.orm.public.Product.create({
+      name: `Croquetas ${suffix}`,
+      slug: `croquetas-od-${suffix}`,
+      brandId,
+      categoryId,
+      petTypeId,
+      rating: 0,
+      active: true,
+    });
+    productId = product.id;
+  });
+
+  afterAll(async () => {
+    for (const userId of userIds) {
+      const orders = await prisma.orm.public.Order.where({ userId }).all();
+      for (const order of orders) {
+        await prisma.orm.public.OrderItem.where({
+          orderId: order.id,
+        }).deleteAll();
+        await prisma.orm.public.Order.where({ id: order.id }).delete();
+      }
+      await prisma.orm.public.Address.where({ userId }).deleteAll();
+      const cart = await prisma.orm.public.Cart.where({ userId }).first();
+      if (cart) {
+        await prisma.orm.public.CartItem.where({ cartId: cart.id }).deleteAll();
+        await prisma.orm.public.Cart.where({ id: cart.id }).delete();
+      }
+    }
+    for (const couponId of couponIds) {
+      await prisma.orm.public.Coupon.where({ id: couponId }).delete();
+    }
+    for (const variantId of variantIds) {
+      await prisma.orm.public.ProductVariant.where({ id: variantId }).delete();
+    }
+    for (const userId of userIds) {
+      await prisma.orm.public.User.where({ id: userId }).delete();
+    }
+    if (productId) {
+      await prisma.orm.public.Product.where({ id: productId }).delete();
+    }
+    if (categoryId) {
+      await prisma.orm.public.Category.where({ id: categoryId }).delete();
+    }
+    if (brandId) {
+      await prisma.orm.public.Brand.where({ id: brandId }).delete();
+    }
+    if (petTypeId) {
+      await prisma.orm.public.PetType.where({ id: petTypeId }).delete();
+    }
+    await moduleRef.close();
+  });
+
+  it('C4: dos checkouts simultáneos sobre la última unidad dan un created y un insufficient_stock', async () => {
+    const variantId = await createVariant(1);
+    const userA = await createUser();
+    const userB = await createUser();
+    await fillCart(userA, variantId, 1);
+    await fillCart(userB, variantId, 1);
+
+    const outcomes = await Promise.all([
+      orderDao.createOrderFromCart(checkoutInput(userA)),
+      orderDao.createOrderFromCart(checkoutInput(userB)),
+    ]);
+
+    const created = outcomes.filter((o) => o.status === 'created');
+    const rejected = outcomes.filter((o) => o.status === 'insufficient_stock');
+    expect(created).toHaveLength(1);
+    expect(rejected).toHaveLength(1);
+
+    const loser = rejected[0];
+    if (loser?.status !== 'insufficient_stock') {
+      throw new Error('resultado inesperado');
+    }
+    expect(loser.items[0]?.sku).toMatch(new RegExp(`^SKU-${suffix}-`));
+    expect(loser.items[0]?.productName).toBe(`Croquetas ${suffix}`);
+    expect(loser.items[0]?.available).toBe(0);
+
+    expect(await stockOf(variantId)).toBe(0);
+    const winnerIndex = outcomes[0]?.status === 'created' ? 0 : 1;
+    const loserUserId = winnerIndex === 0 ? userB : userA;
+    const winnerUserId = winnerIndex === 0 ? userA : userB;
+    expect(await cartItemCount(loserUserId)).toBe(1);
+    expect(await cartItemCount(winnerUserId)).toBe(0);
+    const orders = [
+      ...(await prisma.orm.public.Order.where({ userId: userA }).all()),
+      ...(await prisma.orm.public.Order.where({ userId: userB }).all()),
+    ];
+    expect(orders).toHaveLength(1);
+  });
+
+  it('C3: camino feliz con cupón con maxUses baja stock, suma usedCount y vacía el carrito', async () => {
+    const variantId = await createVariant(5, 1500);
+    const userId = await createUser();
+    const couponId = await createCoupon(3, 0);
+    await fillCart(userId, variantId, 2, couponId);
+
+    const outcome = await orderDao.createOrderFromCart(checkoutInput(userId));
+
+    expect(outcome.status).toBe('created');
+    if (outcome.status !== 'created') {
+      throw new Error('resultado inesperado');
+    }
+    expect(outcome.order.orderNumber).toMatch(/^PS-\d{4}-\d{6}$/);
+    expect(outcome.order.couponId).toBe(couponId);
+    expect(outcome.order.items).toHaveLength(1);
+    expect(outcome.order.items[0]).toMatchObject({
+      variantId,
+      quantity: 2,
+      unitPrice: 1500,
+      lineTotal: 3000,
+    });
+
+    expect(await stockOf(variantId)).toBe(3);
+    const coupon = await prisma.orm.public.Coupon.where({
+      id: couponId,
+    }).first();
+    expect(coupon?.usedCount).toBe(1);
+    expect(await cartItemCount(userId)).toBe(0);
+    const cart = await prisma.orm.public.Cart.where({ userId }).first();
+    expect(cart?.couponId).toBeNull();
+  });
+
+  it('cupón con un solo uso restante: dos compras concurrentes dan created e invalid_coupon con rollback de stock', async () => {
+    const variantId = await createVariant(10);
+    const couponId = await createCoupon(2, 1);
+    const userA = await createUser();
+    const userB = await createUser();
+    await fillCart(userA, variantId, 1, couponId);
+    await fillCart(userB, variantId, 1, couponId);
+
+    const outcomes = await Promise.all([
+      orderDao.createOrderFromCart(checkoutInput(userA)),
+      orderDao.createOrderFromCart(checkoutInput(userB)),
+    ]);
+
+    expect(outcomes.filter((o) => o.status === 'created')).toHaveLength(1);
+    expect(outcomes.filter((o) => o.status === 'invalid_coupon')).toHaveLength(
+      1,
+    );
+    expect(await stockOf(variantId)).toBe(9);
+    const coupon = await prisma.orm.public.Coupon.where({
+      id: couponId,
+    }).first();
+    expect(coupon?.usedCount).toBe(2);
+    const loserUserId = outcomes[0]?.status === 'created' ? userB : userA;
+    expect(await cartItemCount(loserUserId)).toBe(1);
+  });
+
+  it('C5: findOrders con userId pagina en BD, ordena por id desc y cuenta el total', async () => {
+    const variantId = await createVariant(10);
+    const userId = await createUser();
+    const createdIds: number[] = [];
+    for (let i = 0; i < 3; i++) {
+      await fillCart(userId, variantId, 1);
+      const outcome = await orderDao.createOrderFromCart(checkoutInput(userId));
+      if (outcome.status !== 'created') {
+        throw new Error('resultado inesperado');
+      }
+      createdIds.push(outcome.order.id);
+    }
+
+    const page = await orderDao.findOrders({ userId, page: 2, limit: 2 });
+
+    expect(page.total).toBe(3);
+    expect(page.data).toHaveLength(1);
+    expect(page.data[0]?.id).toBe(Math.min(...createdIds));
+
+    const first = await orderDao.findOrders({ userId, page: 1, limit: 2 });
+    expect(first.data.map((o) => o.id)).toEqual(
+      [...createdIds].sort((a, b) => b - a).slice(0, 2),
+    );
+  });
+});

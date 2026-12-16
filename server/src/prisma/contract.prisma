@@ -60,6 +60,7 @@ model ProductVariant {
   previousPrice Int?
   stock         Int                @default(0)
   cartItems     CartItem[]
+  orderItems    OrderItem[]
   createdAt     DateTime           @default(now()) @onCreate(now())
   updatedAt     temporal.UpdatedAt
 }
@@ -85,6 +86,8 @@ model User {
   userRoles         UserRole[]
   refreshTokens     RefreshToken[]
   cart              Cart?
+  addresses         Address[]
+  orders            Order[]
   createdAt         DateTime           @default(now()) @onCreate(now())
   updatedAt         temporal.UpdatedAt
 }
@@ -159,6 +162,7 @@ model Coupon {
   startsAt    DateTime?
   expiresAt   DateTime?
   carts       Cart[]
+  orders      Order[]
   createdAt   DateTime           @default(now()) @onCreate(now())
   updatedAt   temporal.UpdatedAt
 }
@@ -186,4 +190,58 @@ model CartItem {
   updatedAt temporal.UpdatedAt
 
   @@unique([cartId, variantId])
+}
+
+model Address {
+  id         Int                @id @default(autoincrement())
+  userId     Int
+  user       User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  firstName  String
+  lastName   String
+  email      String
+  phone      String
+  city       String
+  address    String
+  references String?
+  orders     Order[]
+  createdAt  DateTime           @default(now()) @onCreate(now())
+  updatedAt  temporal.UpdatedAt
+}
+
+model Order {
+  id             Int                @id @default(autoincrement())
+  orderNumber    String             @unique
+  userId         Int
+  user           User               @relation(fields: [userId], references: [id], onDelete: Restrict)
+  addressId      Int
+  address        Address            @relation(fields: [addressId], references: [id], onDelete: Restrict)
+  couponId       Int?
+  coupon         Coupon?            @relation(fields: [couponId], references: [id], onDelete: SetNull)
+  idempotencyKey String?
+  status         String             @default("confirmed")
+  paymentMethod  String
+  subtotal       Int
+  discount       Int                @default(0)
+  shipping       Int                @default(0)
+  total          Int
+  items          OrderItem[]
+  createdAt      DateTime           @default(now()) @onCreate(now())
+  updatedAt      temporal.UpdatedAt
+
+  @@unique([userId, idempotencyKey])
+}
+
+model OrderItem {
+  id           Int            @id @default(autoincrement())
+  orderId      Int
+  order        Order          @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  variantId    Int
+  variant      ProductVariant @relation(fields: [variantId], references: [id], onDelete: Restrict)
+  productName  String
+  presentation String
+  sku          String
+  unitPrice    Int
+  quantity     Int
+  lineTotal    Int
+  createdAt    DateTime       @default(now()) @onCreate(now())
 }
