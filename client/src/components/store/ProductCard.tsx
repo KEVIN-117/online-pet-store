@@ -94,8 +94,8 @@ export function ProductCard({
               className={cn(
                 "h-3.5 w-3.5",
                 position <= clampedRating
-                  ? "fill-amber-500 text-amber-700"
-                  : "fill-none text-amber-700",
+                  ? "fill-accent text-accent"
+                  : "fill-none text-accent",
               )}
               aria-hidden="true"
             />

@@ -38,4 +38,24 @@ describe("Input", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(input).toHaveAttribute("aria-describedby", helper.id);
   });
+
+  it("preserva aria-describedby externo junto con el id del mensaje de error", () => {
+    render(
+      <Input
+        id="email-extra"
+        label="Correo"
+        error="Correo inválido"
+        aria-describedby="extra-hint"
+      />,
+    );
+
+    const input = screen.getByLabelText("Correo");
+    const errorMessage = screen.getByRole("alert");
+
+    expect(input).toHaveAttribute("aria-invalid", "true");
+    expect(input).toHaveAttribute(
+      "aria-describedby",
+      `extra-hint ${errorMessage.id}`,
+    );
+  });
 });

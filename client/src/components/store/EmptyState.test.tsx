@@ -1,5 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import { Button } from "./Button";
 import { EmptyState } from "./EmptyState";
 
 describe("EmptyState", () => {
@@ -24,7 +25,21 @@ describe("EmptyState", () => {
     ).toHaveAttribute("href", "/productos");
   });
 
-  it("omite la acción cuando no se provee actionLabel", () => {
+  it("renderiza una acción personalizada (botón) cuando se pasa prop action", () => {
+    render(
+      <EmptyState
+        title="Sin resultados"
+        description="Ajusta los filtros para ver productos."
+        action={<Button variant="secondary">Limpiar filtros</Button>}
+      />,
+    );
+
+    expect(
+      screen.getByRole("button", { name: "Limpiar filtros" }),
+    ).toBeInTheDocument();
+  });
+
+  it("omite la acción cuando no se provee action ni actionLabel", () => {
     render(
       <EmptyState
         title="Sin resultados"

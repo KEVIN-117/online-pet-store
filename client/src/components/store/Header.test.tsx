@@ -44,4 +44,14 @@ describe("Header", () => {
       "/login",
     );
   });
+
+  it("normaliza cartCount no finito como carrito vacío", () => {
+    render(<Header cartCount={Number.NaN} />);
+
+    const cartLink = screen.getByRole("link", {
+      name: "Carrito, vacío",
+    });
+
+    expect(cartLink).not.toHaveTextContent("NaN");
+  });
 });

@@ -6,6 +6,7 @@ export interface EmptyStateProps {
   title: string;
   description: string;
   icon?: ReactNode;
+  action?: ReactNode;
   actionLabel?: string;
   actionHref?: string;
   className?: string;
@@ -15,6 +16,7 @@ export function EmptyState({
   title,
   description,
   icon,
+  action,
   actionLabel,
   actionHref,
   className,
@@ -38,7 +40,9 @@ export function EmptyState({
         <h2 className="text-h3 font-bold text-ink">{title}</h2>
         <p className="text-body text-muted">{description}</p>
       </div>
-      {actionLabel && actionHref ? (
+      {action ? (
+        action
+      ) : actionLabel && actionHref ? (
         <Link
           href={actionHref}
           className="inline-flex h-button min-h-touch items-center justify-center rounded-lg bg-primary px-6 text-body font-bold text-surface transition-colors hover:bg-primary-dark focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary-light"

@@ -13,6 +13,8 @@ export function Input({
   error,
   helperText,
   className,
+  "aria-describedby": externalDescribedBy,
+  "aria-invalid": externalInvalid,
   ...props
 }: InputProps) {
   const generatedId = useId();
@@ -21,11 +23,9 @@ export function Input({
   const errorId = `${inputId}-error`;
   const helperId = `${inputId}-helper`;
 
-  const describedBy = hasError
-    ? errorId
-    : helperText
-      ? helperId
-      : undefined;
+  const messageId = hasError ? errorId : helperText ? helperId : undefined;
+  const describedBy =
+    [externalDescribedBy, messageId].filter(Boolean).join(" ") || undefined;
 
   return (
     <div className="flex flex-col gap-1.5">
@@ -37,7 +37,7 @@ export function Input({
       </label>
       <input
         id={inputId}
-        aria-invalid={hasError ? "true" : undefined}
+        aria-invalid={hasError ? "true" : externalInvalid}
         aria-describedby={describedBy}
         className={cn(
           "h-input min-h-touch w-full rounded-md border bg-surface px-4 text-body text-ink placeholder:text-muted transition-colors",

@@ -29,8 +29,12 @@ const DEFAULT_CATEGORIES: ReadonlyArray<HeaderCategoryLink> = [
   { label: "Ofertas", href: "/productos?ofertas=true", accent: true },
 ];
 
+function normalizeCartCount(cartCount: number): number {
+  return Number.isFinite(cartCount) ? Math.max(0, Math.trunc(cartCount)) : 0;
+}
+
 function getCartAriaLabel(cartCount: number): string {
-  const safeCount = Math.max(0, Math.trunc(cartCount));
+  const safeCount = normalizeCartCount(cartCount);
   if (safeCount === 0) return "Carrito, vacío";
   if (safeCount === 1) return "Carrito, 1 producto";
   return `Carrito, ${safeCount} productos`;
@@ -47,7 +51,7 @@ export function Header({
   className,
 }: HeaderProps) {
   const searchId = useId();
-  const safeCartCount = Math.max(0, Math.trunc(cartCount));
+  const safeCartCount = normalizeCartCount(cartCount);
 
   return (
     <header
@@ -74,7 +78,7 @@ export function Header({
           role="search"
           action={searchAction}
           method="get"
-          className="flex h-input min-w-0 flex-1 basis-72 items-center gap-2 rounded-pill border border-border bg-background pr-2 pl-4 focus-within:border-primary focus-within:ring-4 focus-within:ring-primary-light"
+          className="flex min-h-button min-w-0 flex-1 basis-72 items-center gap-2 rounded-pill border border-border bg-background py-1 pr-1 pl-4 focus-within:border-primary focus-within:ring-4 focus-within:ring-primary-light"
         >
           <label htmlFor={searchId} className="sr-only">
             Buscar productos
@@ -93,7 +97,7 @@ export function Header({
           />
           <button
             type="submit"
-            className="inline-flex h-9 items-center justify-center rounded-pill bg-primary px-4 text-small font-semibold text-surface transition-colors hover:bg-primary-dark focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary-light cursor-pointer"
+            className="inline-flex h-touch min-h-touch items-center justify-center rounded-pill bg-primary px-5 text-small font-semibold text-surface transition-colors hover:bg-primary-dark focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary-light cursor-pointer"
           >
             Buscar
           </button>
