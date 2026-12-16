@@ -22,4 +22,20 @@ module.exports = {
     '@typescript-eslint/explicit-module-boundary-types': 'off',
     '@typescript-eslint/no-explicit-any': 'off',
   },
+  overrides: [
+    {
+      files: ['src/core/**/*.ts', 'src/modules/**/*.ts'],
+      excludedFiles: ['**/*.interface.ts', '**/*.spec.ts'],
+      rules: {
+        'no-restricted-syntax': [
+          'error',
+          {
+            selector: 'TSInterfaceDeclaration',
+            message:
+              'Define interfaces en interfaces/*.interface.ts (o core/interfaces/*.interface.ts), no en archivos con lógica.',
+          },
+        ],
+      },
+    },
+  ],
 };
