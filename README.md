@@ -6,11 +6,11 @@
 
 | Área | Tecnología |
 | --- | --- |
-| **Server** | [NestJS 12](https://docs.nestjs.com) (TypeScript 6, según [ADR-0002](docs/adr/0002-migracion-nestjs-12.md)), **Prisma 5**, **PostgreSQL**, **Bun** |
+| **Server** | [NestJS 12](https://docs.nestjs.com) (TypeScript 6, según [ADR-0002](docs/adr/0002-migracion-nestjs-12.md)), **Prisma 8**, **PostgreSQL 17**, **Bun** |
 | **Client** | **Next.js 16** (App Router), **React 19**, **Tailwind CSS 4**, **TypeScript** estricto, **Bun** |
-| **Infra & CI** | Docker / `docker-compose`, GitHub Actions (imágenes en `ghcr.io` / GitHub Packages), Vercel (preview del client) |
+| **Infra & CI** | Docker / `docker compose`, GitHub Actions (imágenes en `ghcr.io` / GitHub Packages), Vercel (preview del client) |
 
-> **Estado actual de `server/`:** corre sobre **NestJS 12 + TypeScript 6 + Prisma 5** gestionado con **Bun** (migración incremental completada en `ARQ-006`, `SRV-001` y `SRV-013`). La decisión de arquitectura y la estructura objetivo de módulos (`products`, `cart`, `orders`, `users`) están documentadas en [docs/adr/0002-migracion-nestjs-12.md](docs/adr/0002-migracion-nestjs-12.md).
+> **Estado actual de `server/`:** corre sobre **NestJS 12 + TypeScript 6 + Prisma 8** gestionado con **Bun** (migración incremental completada en `ARQ-006`, `SRV-001` y `SRV-013`). Las decisiones de arquitectura están documentadas en [docs/adr/0001-autenticacion-client-server.md](docs/adr/0001-autenticacion-client-server.md) y [docs/adr/0002-migracion-nestjs-12.md](docs/adr/0002-migracion-nestjs-12.md).
 
 ## Estructura del repositorio
 
@@ -34,9 +34,43 @@ online-pet-store/
 └── AGENTS.md                # Punto de entrada para Antigravity / Gemini (reutiliza CLAUDE.md)
 ```
 
-## Inicio rápido
+## Desarrollo local
 
-### Client (`client/`)
+### Con Docker Compose (recomendado)
+
+Levanta PostgreSQL 17 (`db`), Redis (`cache`), el server NestJS (`server`, aplicando automáticamente las migraciones de Prisma 8 al iniciar) y el client Next.js (`client`):
+
+```bash
+cp .env.example .env
+docker compose up -d
+```
+
+> Si estás en un equipo con recursos limitados y necesitas reconstruir imágenes, hazlo de a un servicio por vez:
+> `docker compose build server && docker compose build client`
+
+Verificación rápida:
+
+```bash
+docker compose ps                         # db, cache, server y client deben quedar healthy
+curl -fsS http://localhost:3001/health    # {"status":"ok"}
+```
+
+Servicios disponibles:
+- **Client (Next.js):** `http://localhost:3000`
+- **Server (NestJS API):** `http://localhost:3001/api/v1/...` (Swagger en `http://localhost:3001/doc`)
+- **PostgreSQL 17:** `localhost:5432` (volumen nombrado `pgdata`)
+- **Redis 7:** `localhost:6379` (volumen nombrado `redisdata`)
+
+Para detener y limpiar volúmenes locales:
+
+```bash
+docker compose down        # detiene los contenedores conservando los datos
+docker compose down -v     # detiene y elimina los volúmenes locales (pgdata, redisdata)
+```
+
+### Sin Docker (ejecución directa con Bun)
+
+#### Client (`client/`)
 
 ```bash
 cd client
@@ -52,12 +86,14 @@ bunx tsc --noEmit
 bun run build
 ```
 
-### Server (`server/`)
+#### Server (`server/`)
 
 ```bash
 cd server
+cp .env.example .env
 bun install
-bunx prisma generate
+bunx prisma contract emit
+bunx prisma db migrate
 bun run start:dev
 ```
 

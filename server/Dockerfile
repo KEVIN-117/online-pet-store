@@ -8,10 +8,11 @@ RUN bun install --frozen-lockfile
 
 COPY . .
 
-RUN bunx prisma contract emit
+RUN chmod +x ./docker-entrypoint.sh \
+  && bunx prisma contract emit \
+  && bun run build
 
-RUN bun run build
+EXPOSE 3001
 
-EXPOSE $PORT
-
+ENTRYPOINT ["./docker-entrypoint.sh"]
 CMD ["bun", "dist/main.js"]
