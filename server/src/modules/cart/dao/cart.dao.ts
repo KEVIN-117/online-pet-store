@@ -127,81 +127,70 @@ export class CartDao {
 
   /**
    * Valida stock y suma `deltaQuantity` a la línea `(cartId, variantId)` de forma
-   * atómica en una transacción, evitando lost updates y TOCTOU ante llamadas concurrentes.
+   * atómica en una transacción. Si ocurre un `23505` por inserción concurrente,
+   * la transacción hace rollback limpio y se reintenta una vez en una nueva transacción.
    */
   async addItemQuantity(
     cartId: number,
     variantId: number,
     deltaQuantity: number,
   ): Promise<AddCartItemOutcome> {
-    return this.prisma.client.transaction(async (tx) => {
-      const variant = await tx.orm.public.ProductVariant.where({
-        id: variantId,
-      }).first();
-      if (!variant) {
-        return { status: 'not_found' };
-      }
+    const maxAttempts = 2;
 
-      const product = await tx.orm.public.Product.where({
-        id: variant.productId,
-      }).first();
-      if (!product || !product.active) {
-        return { status: 'not_found' };
-      }
-
-      const existing = await tx.orm.public.CartItem.where({
-        cartId,
-        variantId,
-      }).first();
-
-      const nextQuantity = (existing?.quantity ?? 0) + deltaQuantity;
-      if (nextQuantity > variant.stock) {
-        return {
-          status: 'stock_exceeded',
-          requested: nextQuantity,
-          available: variant.stock,
-        };
-      }
-
-      if (existing) {
-        await tx.orm.public.CartItem.where({ id: existing.id }).update({
-          quantity: nextQuantity,
-        });
-        return { status: 'ok' };
-      }
-
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
       try {
-        await tx.orm.public.CartItem.create({
-          cartId,
-          variantId,
-          quantity: nextQuantity,
+        return await this.prisma.client.transaction(async (tx) => {
+          const variant = await tx.orm.public.ProductVariant.where({
+            id: variantId,
+          }).first();
+          if (!variant) {
+            return { status: 'not_found' };
+          }
+
+          const product = await tx.orm.public.Product.where({
+            id: variant.productId,
+          }).first();
+          if (!product || !product.active) {
+            return { status: 'not_found' };
+          }
+
+          const existing = await tx.orm.public.CartItem.where({
+            cartId,
+            variantId,
+          }).first();
+
+          const nextQuantity = (existing?.quantity ?? 0) + deltaQuantity;
+          if (nextQuantity > variant.stock) {
+            return {
+              status: 'stock_exceeded',
+              requested: nextQuantity,
+              available: variant.stock,
+            };
+          }
+
+          if (existing) {
+            await tx.orm.public.CartItem.where({ id: existing.id }).update({
+              quantity: nextQuantity,
+            });
+            return { status: 'ok' };
+          }
+
+          await tx.orm.public.CartItem.create({
+            cartId,
+            variantId,
+            quantity: nextQuantity,
+          });
+          return { status: 'ok' };
         });
-        return { status: 'ok' };
       } catch (error) {
-        if (!isUniqueViolationError(error)) {
-          throw error;
+        if (isUniqueViolationError(error) && attempt < maxAttempts) {
+          continue;
         }
-        const concurrent = await tx.orm.public.CartItem.where({
-          cartId,
-          variantId,
-        }).first();
-        if (!concurrent) {
-          throw error;
-        }
-        const mergedQuantity = concurrent.quantity + deltaQuantity;
-        if (mergedQuantity > variant.stock) {
-          return {
-            status: 'stock_exceeded',
-            requested: mergedQuantity,
-            available: variant.stock,
-          };
-        }
-        await tx.orm.public.CartItem.where({ id: concurrent.id }).update({
-          quantity: mergedQuantity,
-        });
-        return { status: 'ok' };
+        throw error;
       }
-    });
+    }
+
+    throw new Error('Failed to add cart item after retry');
   }
 
   async updateCartItemQuantity(
