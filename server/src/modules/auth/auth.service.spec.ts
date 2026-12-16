@@ -2,6 +2,7 @@ import {
   UnauthorizedException,
   UnprocessableEntityException,
 } from '@nestjs/common';
+import { CartService } from '../cart/cart.service';
 import { AuthService } from './auth.service';
 import { AuthDao } from './dao/auth.dao';
 import { PasswordService } from './domain/password.service';
@@ -15,6 +16,7 @@ describe('AuthService', () => {
   let passwordService: PasswordService;
   let tokenService: TokenService;
   let rbacCache: RbacCacheService;
+  let cartService: jest.Mocked<Pick<CartService, 'mergeGuestCartIntoUserCart'>>;
 
   beforeEach(() => {
     dao = {
@@ -35,7 +37,16 @@ describe('AuthService', () => {
     passwordService = new PasswordService();
     tokenService = new TokenService('test-jwt-secret-32-chars-minimum!!');
     rbacCache = new RbacCacheService(dao);
-    service = new AuthService(dao, passwordService, tokenService, rbacCache);
+    cartService = {
+      mergeGuestCartIntoUserCart: jest.fn().mockResolvedValue(undefined),
+    };
+    service = new AuthService(
+      dao,
+      passwordService,
+      tokenService,
+      rbacCache,
+      cartService as unknown as CartService,
+    );
   });
 
   it('C2: rechaza registro con correo ya registrado devolviendo 422 y mensaje exacto', async () => {
@@ -278,5 +289,53 @@ describe('AuthService', () => {
 
     await service.logout(10, undefined);
     expect(dao.revokeAllUserRefreshTokens).toHaveBeenCalledWith(10);
+  });
+
+  it('SRV-008: login fusiona el carrito de invitado solo tras autenticar credenciales válidas', async () => {
+    const guestSession = 'cs_abcdef0123456789abcdef0123456789';
+
+    // Credenciales inválidas -> 422 y NO fusiona carrito invitado
+    dao.findUserByEmail.mockResolvedValueOnce(null);
+    await expect(
+      service.login(
+        { email: 'ana@petshop.local', password: 'WrongPassword!' },
+        '127.0.0.1',
+        guestSession,
+      ),
+    ).rejects.toThrow(UnprocessableEntityException);
+    expect(cartService.mergeGuestCartIntoUserCart).toHaveBeenCalledTimes(0);
+
+    // Credenciales válidas -> fusiona carrito invitado en el usuario 10
+    const passwordHash = await passwordService.hash('ValidPassword123!');
+    dao.findUserByEmail.mockResolvedValueOnce({
+      id: 10,
+      name: 'Ana Pérez',
+      email: 'ana@petshop.local',
+      passwordHash,
+      active: true,
+      permissionVersion: 1,
+    });
+    dao.getUserAuthContext.mockResolvedValueOnce({
+      id: 10,
+      name: 'Ana Pérez',
+      email: 'ana@petshop.local',
+      active: true,
+      permissionVersion: 1,
+      roles: ['customer'],
+      permissions: ['cart:manage:own'],
+    });
+    dao.createRefreshToken.mockResolvedValueOnce(undefined);
+
+    const session = await service.login(
+      { email: 'ana@petshop.local', password: 'ValidPassword123!' },
+      '127.0.0.1',
+      guestSession,
+    );
+
+    expect(session.body.user.id).toBe(10);
+    expect(cartService.mergeGuestCartIntoUserCart).toHaveBeenCalledWith(
+      guestSession,
+      10,
+    );
   });
 });

@@ -1,10 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../core/prisma/prisma.service';
 import { isUniqueViolationError } from '../../auth/dao/auth.dao';
+import { planCartMerge } from '../domain/cart.domain';
 import type { CartOwner } from '../interfaces/cart-owner.interface';
 import type {
   AddCartItemOutcome,
   CartItemRecord,
+  CartMergeGuestItem,
   CartRecord,
   CartVariantRecord,
   CouponRecord,
@@ -243,6 +245,112 @@ export class CartDao {
     await this.prisma.orm.public.Cart.where({ id: cartId }).update({
       couponId,
     });
+  }
+
+  /**
+   * Fusiona el carrito de invitado (`guestSessionId`) en el carrito del usuario (`userId`)
+   * dentro de una sola transacción: suma cantidades acotando al stock, conserva el cupón
+   * del invitado si el usuario no tenía uno y elimina el carrito de invitado.
+   */
+  async mergeGuestCartToUser(
+    guestSessionId: string,
+    userId: number,
+  ): Promise<boolean> {
+    const maxAttempts = 2;
+
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      try {
+        return await this.prisma.client.transaction(async (tx) => {
+          const guestCart = await tx.orm.public.Cart.where({
+            sessionId: guestSessionId,
+          }).first();
+
+          if (!guestCart) {
+            return false;
+          }
+
+          const rawGuestItems = await tx.orm.public.CartItem.where({
+            cartId: guestCart.id,
+          }).all();
+
+          if (rawGuestItems.length === 0 && guestCart.couponId === null) {
+            await tx.orm.public.Cart.where({ id: guestCart.id }).delete();
+            return false;
+          }
+
+          let userCart = await tx.orm.public.Cart.where({ userId }).first();
+          if (!userCart) {
+            userCart = await tx.orm.public.Cart.create({
+              userId,
+              sessionId: null,
+            });
+          }
+
+          const rawUserItems = await tx.orm.public.CartItem.where({
+            cartId: userCart.id,
+          }).all();
+
+          const guestItemsWithStock: CartMergeGuestItem[] = [];
+          for (const item of rawGuestItems) {
+            const variant = await tx.orm.public.ProductVariant.where({
+              id: item.variantId,
+            }).first();
+            if (!variant) {
+              continue;
+            }
+            const product = await tx.orm.public.Product.where({
+              id: variant.productId,
+            }).first();
+            guestItemsWithStock.push({
+              variantId: item.variantId,
+              quantity: item.quantity,
+              stock: variant.stock,
+              productActive: Boolean(product?.active),
+            });
+          }
+
+          const plan = planCartMerge(
+            rawUserItems.map((item) => ({
+              id: item.id,
+              variantId: item.variantId,
+              quantity: item.quantity,
+            })),
+            guestItemsWithStock,
+          );
+
+          for (const op of plan.toUpdate) {
+            await tx.orm.public.CartItem.where({ id: op.itemId }).update({
+              quantity: op.quantity,
+            });
+          }
+
+          for (const op of plan.toInsert) {
+            await tx.orm.public.CartItem.create({
+              cartId: userCart.id,
+              variantId: op.variantId,
+              quantity: op.quantity,
+            });
+          }
+
+          if (userCart.couponId === null && guestCart.couponId !== null) {
+            await tx.orm.public.Cart.where({ id: userCart.id }).update({
+              couponId: guestCart.couponId,
+            });
+          }
+
+          await tx.orm.public.Cart.where({ id: guestCart.id }).delete();
+
+          return true;
+        });
+      } catch (error) {
+        if (isUniqueViolationError(error) && attempt < maxAttempts) {
+          continue;
+        }
+        throw error;
+      }
+    }
+
+    throw new Error('Failed to merge guest cart after retry');
   }
 
   private mapCouponRow(row: {

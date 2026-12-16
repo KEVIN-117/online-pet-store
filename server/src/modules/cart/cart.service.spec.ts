@@ -56,6 +56,7 @@ describe('CartService', () => {
       deleteCartItem: jest.fn(),
       findCouponByCode: jest.fn(),
       setCartCoupon: jest.fn(),
+      mergeGuestCartToUser: jest.fn(),
     } as unknown as jest.Mocked<CartDao>;
 
     service = new CartService(dao);
@@ -382,5 +383,46 @@ describe('CartService', () => {
     expect(emptied.coupon).toBeNull();
     expect(emptied.discount).toBe(0);
     expect(emptied.total).toBe(0);
+  });
+
+  it('SRV-008: mergeGuestCartIntoUserCart ignora sessionId inválido, delega sesión válida y limpia cupón inválido', async () => {
+    await service.mergeGuestCartIntoUserCart('invalid-session', 10);
+    expect(dao.mergeGuestCartToUser).toHaveBeenCalledTimes(0);
+
+    const validSession = 'cs_0123456789abcdef0123456789abcdef';
+    const expiredCoupon: CouponRecord = {
+      id: 2,
+      code: 'VENCIDO',
+      type: 'fixed',
+      value: 500,
+      minPurchase: 0,
+      maxUses: null,
+      usedCount: 0,
+      active: true,
+      startsAt: new Date(Date.now() - 86_400_000 * 2),
+      expiresAt: new Date(Date.now() - 10_000),
+    };
+
+    dao.mergeGuestCartToUser.mockResolvedValueOnce(true);
+    dao.findCartByOwner.mockResolvedValueOnce(
+      makeCart({
+        id: 5,
+        userId: 10,
+        coupon: expiredCoupon,
+        items: [
+          {
+            id: 9,
+            cartId: 5,
+            variantId: 25,
+            quantity: 2,
+            variant: makeVariant(),
+          },
+        ],
+      }),
+    );
+
+    await service.mergeGuestCartIntoUserCart(validSession, 10);
+    expect(dao.mergeGuestCartToUser).toHaveBeenCalledWith(validSession, 10);
+    expect(dao.setCartCoupon).toHaveBeenCalledWith(5, null);
   });
 });

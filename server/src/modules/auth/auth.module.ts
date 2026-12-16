@@ -1,5 +1,6 @@
 import { Global, Module } from '@nestjs/common';
 import { PrismaModule } from '../../core/prisma/prisma.module';
+import { CartModule } from '../cart/cart.module';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { AuthDao } from './dao/auth.dao';
@@ -11,7 +12,7 @@ import { RbacCacheService } from './services/rbac-cache.service';
 
 @Global()
 @Module({
-  imports: [PrismaModule],
+  imports: [PrismaModule, CartModule],
   controllers: [AuthController],
   providers: [
     AuthDao,

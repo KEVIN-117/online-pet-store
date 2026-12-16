@@ -2,6 +2,7 @@ import {
   calculateCartTotals,
   calculateCouponDiscount,
   generateCartSessionId,
+  planCartMerge,
   validateCouponForCart,
 } from './cart.domain';
 import type { CouponRecord } from '../interfaces/cart-records.interface';
@@ -193,6 +194,34 @@ describe('cart.domain', () => {
       );
       expect(pctTotals.shipping).toBe(0);
       expect(pctTotals.total).toBe(0);
+    });
+  });
+
+  describe('fusión de carritos (SRV-008)', () => {
+    it('C1, C2, C3: suma cantidades de la misma variante, acota al stock y omite inactivos o sin stock', () => {
+      const plan = planCartMerge(
+        [
+          { id: 101, variantId: 10, quantity: 1 },
+          { id: 102, variantId: 20, quantity: 3 },
+        ],
+        [
+          // C1: 1 + 2 = 3 <= stock 5
+          { variantId: 10, quantity: 2, stock: 5, productActive: true },
+          // C2: 3 + 4 = 7 -> acotado a stock 5
+          { variantId: 20, quantity: 4, stock: 5, productActive: true },
+          // C3: variante nueva del invitado acotada a stock 2
+          { variantId: 30, quantity: 4, stock: 2, productActive: true },
+          // Omitidos: stock 0 o producto inactivo
+          { variantId: 40, quantity: 1, stock: 0, productActive: true },
+          { variantId: 50, quantity: 2, stock: 10, productActive: false },
+        ],
+      );
+
+      expect(plan.toUpdate).toEqual([
+        { itemId: 101, variantId: 10, quantity: 3 },
+        { itemId: 102, variantId: 20, quantity: 5 },
+      ]);
+      expect(plan.toInsert).toEqual([{ variantId: 30, quantity: 2 }]);
     });
   });
 });
