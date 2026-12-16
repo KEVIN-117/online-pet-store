@@ -429,6 +429,14 @@ describe('Cart (/api/v1/cart) (e2e)', () => {
       .expect(422);
     expect(underMin.body.errors.code[0]).toMatch(/mínimo/i);
 
+    // C2: cupón inexistente -> 422 con errors.code
+    const nonexistent = await request(app.getHttpServer())
+      .post('/api/v1/cart/coupon')
+      .set('X-Cart-Session', sessionId)
+      .send({ code: 'NOEXISTE' })
+      .expect(422);
+    expect(nonexistent.body.errors.code[0]).toMatch(/no existe/i);
+
     // C2: cupón vencido -> 422 con errors.code
     const expired = await request(app.getHttpServer())
       .post('/api/v1/cart/coupon')
@@ -456,6 +464,32 @@ describe('Cart (/api/v1/cart) (e2e)', () => {
     expect(applied.body.total).toBe(8998);
     expect(applied.body.coupon.code).toBe('BIENVENIDA10');
 
+    // C5: bajar cantidad a 1 (subtotal 4999 < 5000) -> desasocia cupón y cobra envío 499
+    const itemId = applied.body.items[0].id as number;
+    const lowered = await request(app.getHttpServer())
+      .patch(`/api/v1/cart/items/${itemId}`)
+      .set('X-Cart-Session', sessionId)
+      .send({ quantity: 1 })
+      .expect(200);
+
+    expect(lowered.body.coupon).toBeNull();
+    expect(lowered.body.discount).toBe(0);
+    expect(lowered.body.shipping).toBe(499);
+    expect(lowered.body.total).toBe(5498);
+
+    // Volver a subir cantidad y aplicar cupón para probar C4 (quitar + idempotencia)
+    await request(app.getHttpServer())
+      .patch(`/api/v1/cart/items/${itemId}`)
+      .set('X-Cart-Session', sessionId)
+      .send({ quantity: 2 })
+      .expect(200);
+
+    await request(app.getHttpServer())
+      .post('/api/v1/cart/coupon')
+      .set('X-Cart-Session', sessionId)
+      .send({ code: 'BIENVENIDA10' })
+      .expect(200);
+
     // C4: quitar cupón -> 200, discount=0, coupon=null
     const removedCoupon = await request(app.getHttpServer())
       .delete('/api/v1/cart/coupon')
@@ -465,5 +499,14 @@ describe('Cart (/api/v1/cart) (e2e)', () => {
     expect(removedCoupon.body.coupon).toBeNull();
     expect(removedCoupon.body.discount).toBe(0);
     expect(removedCoupon.body.total).toBe(9998);
+
+    // C4: DELETE idempotente sin cupón aplicado -> 200
+    const removedAgain = await request(app.getHttpServer())
+      .delete('/api/v1/cart/coupon')
+      .set('X-Cart-Session', sessionId)
+      .expect(200);
+
+    expect(removedAgain.body.coupon).toBeNull();
+    expect(removedAgain.body.discount).toBe(0);
   });
 });

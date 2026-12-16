@@ -8,7 +8,7 @@ import type {
   CartRecord,
   CartVariantRecord,
   CouponRecord,
-  CouponType,
+  StoredCouponType,
 } from '../interfaces/cart-records.interface';
 
 function toNullableDate(value: unknown): Date | null {
@@ -18,8 +18,11 @@ function toNullableDate(value: unknown): Date | null {
   return value instanceof Date ? value : new Date(String(value));
 }
 
-function normalizeCouponType(raw: string): CouponType {
-  return raw === 'percent' ? 'percent' : 'fixed';
+function normalizeCouponType(raw: string): StoredCouponType {
+  if (raw === 'percent' || raw === 'fixed') {
+    return raw;
+  }
+  return 'invalid';
 }
 
 @Injectable()

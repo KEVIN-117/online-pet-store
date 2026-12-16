@@ -100,21 +100,25 @@ export class CartService {
     owner: CartOwner,
     dto: ApplyCouponDto,
   ): Promise<CartResponse> {
-    const cart = await this.cartDao.getOrCreateCart(owner);
     const coupon = await this.cartDao.findCouponByCode(dto.code);
 
     if (!coupon) {
       this.throwInvalidCoupon('El cupón ingresado no existe.');
     }
 
-    const subtotal = cart.items.reduce(
-      (sum, item) => sum + item.variant.price * item.quantity,
-      0,
-    );
+    const cart = await this.cartDao.findCartByOwner(owner);
+    const subtotal = cart
+      ? cart.items.reduce(
+          (sum, item) => sum + item.variant.price * item.quantity,
+          0,
+        )
+      : 0;
 
     const validationError = validateCouponForCart(coupon, subtotal);
-    if (validationError) {
-      this.throwInvalidCoupon(validationError);
+    if (validationError || !cart) {
+      this.throwInvalidCoupon(
+        validationError ?? 'No se puede aplicar un cupón a un carrito vacío.',
+      );
     }
 
     await this.cartDao.setCartCoupon(cart.id, coupon.id);

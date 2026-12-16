@@ -21,10 +21,12 @@ export interface CartItemRecord {
 
 export type CouponType = 'percent' | 'fixed';
 
+export type StoredCouponType = CouponType | 'invalid';
+
 export interface CouponRecord {
   id: number;
   code: string;
-  type: CouponType;
+  type: StoredCouponType;
   value: number;
   minPurchase: number;
   maxUses: number | null;

@@ -221,18 +221,19 @@ describe('CartService', () => {
     };
 
     // C1: aplicar cupón válido (subtotal 6000 -> 10% = 600 -> total 5400, envío 0)
-    dao.getOrCreateCart.mockResolvedValueOnce(
-      makeCart({
-        items: [{ id: 7, cartId: 1, variantId: 25, quantity: 2, variant }],
-      }),
-    );
     dao.findCouponByCode.mockResolvedValueOnce(activeCoupon);
-    dao.findCartByOwner.mockResolvedValueOnce(
-      makeCart({
-        coupon: activeCoupon,
-        items: [{ id: 7, cartId: 1, variantId: 25, quantity: 2, variant }],
-      }),
-    );
+    dao.findCartByOwner
+      .mockResolvedValueOnce(
+        makeCart({
+          items: [{ id: 7, cartId: 1, variantId: 25, quantity: 2, variant }],
+        }),
+      )
+      .mockResolvedValueOnce(
+        makeCart({
+          coupon: activeCoupon,
+          items: [{ id: 7, cartId: 1, variantId: 25, quantity: 2, variant }],
+        }),
+      );
 
     const applied = await service.applyCoupon(userOwner, {
       code: 'BIENVENIDA10',
@@ -242,16 +243,31 @@ describe('CartService', () => {
     expect(applied.total).toBe(5400);
     expect(applied.coupon?.code).toBe('BIENVENIDA10');
 
+    // C2: cupón inexistente -> 422 sin crear carrito
+    dao.findCouponByCode.mockResolvedValueOnce(null);
+    await expect(
+      service.applyCoupon(userOwner, { code: 'NOEXISTE' }),
+    ).rejects.toThrow(UnprocessableEntityException);
+    expect(dao.getOrCreateCart).not.toHaveBeenCalled();
+
+    // C2: cupón válido sin carrito previo -> 422 sin crear carrito huérfano
+    dao.findCouponByCode.mockResolvedValueOnce(activeCoupon);
+    dao.findCartByOwner.mockResolvedValueOnce(null);
+    await expect(
+      service.applyCoupon(userOwner, { code: 'BIENVENIDA10' }),
+    ).rejects.toThrow(UnprocessableEntityException);
+    expect(dao.getOrCreateCart).not.toHaveBeenCalled();
+
     // C2: cupón vencido -> 422 con errors.code
-    dao.getOrCreateCart.mockResolvedValueOnce(
-      makeCart({
-        items: [{ id: 7, cartId: 1, variantId: 25, quantity: 2, variant }],
-      }),
-    );
     dao.findCouponByCode.mockResolvedValueOnce({
       ...activeCoupon,
       expiresAt: new Date(Date.now() - 10_000),
     });
+    dao.findCartByOwner.mockResolvedValueOnce(
+      makeCart({
+        items: [{ id: 7, cartId: 1, variantId: 25, quantity: 2, variant }],
+      }),
+    );
 
     try {
       await service.applyCoupon(userOwner, { code: 'BIENVENIDA10' });
@@ -266,18 +282,18 @@ describe('CartService', () => {
     }
 
     // C3: subtotal bajo mínimo (3000 < 5000) -> 422 con errors.code
-    dao.getOrCreateCart.mockResolvedValueOnce(
+    dao.findCouponByCode.mockResolvedValueOnce(activeCoupon);
+    dao.findCartByOwner.mockResolvedValueOnce(
       makeCart({
         items: [{ id: 7, cartId: 1, variantId: 25, quantity: 1, variant }],
       }),
     );
-    dao.findCouponByCode.mockResolvedValueOnce(activeCoupon);
 
     await expect(
       service.applyCoupon(userOwner, { code: 'BIENVENIDA10' }),
     ).rejects.toThrow(UnprocessableEntityException);
 
-    // C4: quitar cupón
+    // C4: quitar cupón (y luego idempotente sin cupón)
     dao.getOrCreateCart.mockResolvedValueOnce(
       makeCart({
         coupon: activeCoupon,
@@ -294,6 +310,23 @@ describe('CartService', () => {
     expect(dao.setCartCoupon).toHaveBeenCalledWith(1, null);
     expect(removed.coupon).toBeNull();
     expect(removed.discount).toBe(0);
+
+    dao.setCartCoupon.mockClear();
+    dao.getOrCreateCart.mockResolvedValueOnce(
+      makeCart({
+        coupon: null,
+        items: [{ id: 7, cartId: 1, variantId: 25, quantity: 2, variant }],
+      }),
+    );
+    dao.findCartByOwner.mockResolvedValueOnce(
+      makeCart({
+        coupon: null,
+        items: [{ id: 7, cartId: 1, variantId: 25, quantity: 2, variant }],
+      }),
+    );
+    const idempotentRemove = await service.removeCoupon(userOwner);
+    expect(dao.setCartCoupon).not.toHaveBeenCalled();
+    expect(idempotentRemove.coupon).toBeNull();
 
     // C5: al bajar cantidad de 2 a 1 (subtotal 3000 < 5000), desasocia cupón automáticamente
     dao.findCartByOwner
@@ -321,5 +354,33 @@ describe('CartService', () => {
     expect(lowered.discount).toBe(0);
     expect(lowered.shipping).toBe(499);
     expect(lowered.total).toBe(3499);
+
+    // C5: al eliminar el ítem con removeItem (carrito queda vacío), desasocia cupón automáticamente
+    dao.setCartCoupon.mockClear();
+    dao.findCartByOwner
+      .mockResolvedValueOnce(
+        makeCart({
+          coupon: activeCoupon,
+          items: [{ id: 7, cartId: 1, variantId: 25, quantity: 2, variant }],
+        }),
+      )
+      .mockResolvedValueOnce(
+        makeCart({
+          coupon: activeCoupon,
+          items: [],
+        }),
+      );
+    dao.findCartItemById.mockResolvedValueOnce({
+      id: 7,
+      cartId: 1,
+      variantId: 25,
+      quantity: 2,
+      variant,
+    });
+    const emptied = await service.removeItem(userOwner, 7);
+    expect(dao.setCartCoupon).toHaveBeenCalledWith(1, null);
+    expect(emptied.coupon).toBeNull();
+    expect(emptied.discount).toBe(0);
+    expect(emptied.total).toBe(0);
   });
 });

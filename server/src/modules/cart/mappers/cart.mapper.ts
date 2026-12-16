@@ -37,6 +37,7 @@ export function mapCartToResponse(
 
   if (
     cart.coupon &&
+    (cart.coupon.type === 'percent' || cart.coupon.type === 'fixed') &&
     validateCouponForCart(cart.coupon, rawSubtotal, now) === null
   ) {
     discountCents = calculateCouponDiscount(cart.coupon, rawSubtotal);

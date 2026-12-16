@@ -139,8 +139,60 @@ describe('cart.domain', () => {
       ).toMatch(/límite|usos/i);
     });
 
-    it('C3: rechaza cuando el subtotal está por debajo de minPurchase', () => {
+    it('C3: rechaza cuando el subtotal está por debajo de minPurchase o el carrito está vacío', () => {
       expect(validateCouponForCart(baseCoupon, 4999, now)).toMatch(/mínimo/i);
+      expect(
+        validateCouponForCart({ ...baseCoupon, minPurchase: 0 }, 0, now),
+      ).toMatch(/vacío/i);
+    });
+
+    it('rechaza tipo de cupón desconocido y acota descuento fixed/percent al subtotal con envío 0', () => {
+      expect(
+        validateCouponForCart({ ...baseCoupon, type: 'invalid' }, 6000, now),
+      ).toMatch(/no es válido/i);
+      expect(
+        calculateCouponDiscount({ ...baseCoupon, type: 'invalid' }, 6000),
+      ).toBe(0);
+
+      // fixed mayor que subtotal -> acotado a subtotal, envío 0, total 0
+      const oversizedFixed: CouponRecord = {
+        ...baseCoupon,
+        type: 'fixed',
+        value: 10000,
+        minPurchase: 0,
+      };
+      const fixedDiscount = calculateCouponDiscount(oversizedFixed, 3000);
+      expect(fixedDiscount).toBe(3000);
+      const fixedTotals = calculateCartTotals(
+        [{ unitPrice: 3000, quantity: 1 }],
+        {
+          discountCents: fixedDiscount,
+          shippingFlatRateCents: 499,
+          shippingFreeThresholdCents: 5000,
+        },
+      );
+      expect(fixedTotals.shipping).toBe(0);
+      expect(fixedTotals.total).toBe(0);
+
+      // percent 100% -> acotado a subtotal, envío 0, total 0
+      const fullPercent: CouponRecord = {
+        ...baseCoupon,
+        type: 'percent',
+        value: 100,
+        minPurchase: 0,
+      };
+      const pctDiscount = calculateCouponDiscount(fullPercent, 3000);
+      expect(pctDiscount).toBe(3000);
+      const pctTotals = calculateCartTotals(
+        [{ unitPrice: 3000, quantity: 1 }],
+        {
+          discountCents: pctDiscount,
+          shippingFlatRateCents: 499,
+          shippingFreeThresholdCents: 5000,
+        },
+      );
+      expect(pctTotals.shipping).toBe(0);
+      expect(pctTotals.total).toBe(0);
     });
   });
 });

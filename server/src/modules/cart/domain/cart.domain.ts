@@ -77,7 +77,15 @@ export function validateCouponForCart(
     return 'El cupón alcanzó su límite de usos.';
   }
 
-  if (subtotalCents <= 0 || subtotalCents < coupon.minPurchase) {
+  if (coupon.type !== 'percent' && coupon.type !== 'fixed') {
+    return 'El cupón no es válido.';
+  }
+
+  if (subtotalCents <= 0) {
+    return 'No se puede aplicar un cupón a un carrito vacío.';
+  }
+
+  if (subtotalCents < coupon.minPurchase) {
     return 'El subtotal no alcanza el mínimo de compra requerido para este cupón.';
   }
 
@@ -111,5 +119,9 @@ export function calculateCouponDiscount(
     return Math.min(subtotalCents, Math.max(0, raw));
   }
 
-  return Math.min(subtotalCents, Math.max(0, coupon.value));
+  if (coupon.type === 'fixed') {
+    return Math.min(subtotalCents, Math.max(0, coupon.value));
+  }
+
+  return 0;
 }
