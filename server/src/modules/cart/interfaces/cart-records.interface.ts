@@ -19,10 +19,26 @@ export interface CartItemRecord {
   variant: CartVariantRecord;
 }
 
+export type CouponType = 'percent' | 'fixed';
+
+export interface CouponRecord {
+  id: number;
+  code: string;
+  type: CouponType;
+  value: number;
+  minPurchase: number;
+  maxUses: number | null;
+  usedCount: number;
+  active: boolean;
+  startsAt: Date | null;
+  expiresAt: Date | null;
+}
+
 export interface CartRecord {
   id: number;
   userId: number | null;
   sessionId: string | null;
+  coupon: CouponRecord | null;
   items: CartItemRecord[];
 }
 

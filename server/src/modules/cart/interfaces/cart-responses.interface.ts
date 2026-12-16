@@ -1,3 +1,13 @@
+import type { CouponType } from './cart-records.interface';
+
+export interface AppliedCouponResponse {
+  code: string;
+  type: CouponType;
+  value: number;
+  minPurchase: number;
+  discountAmount: number;
+}
+
 export interface CartItemResponse {
   id: number;
   variantId: number;
@@ -23,5 +33,5 @@ export interface CartResponse {
   shipping: number;
   freeShippingThreshold: number;
   total: number;
-  coupon: null;
+  coupon: AppliedCouponResponse | null;
 }

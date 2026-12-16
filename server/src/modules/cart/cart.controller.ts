@@ -19,6 +19,7 @@ import { envs } from '../../core/config/envs';
 import { ZodValidationPipe } from '../../core/pipes/zod-validation.pipe';
 import { CartService } from './cart.service';
 import { AddCartItemDto, addCartItemSchema } from './dto/add-cart-item.dto';
+import { ApplyCouponDto, applyCouponSchema } from './dto/apply-coupon.dto';
 import { cartItemIdParamSchema } from './dto/cart-item-id.dto';
 import {
   UpdateCartItemDto,
@@ -79,6 +80,25 @@ export class CartController {
   ): Promise<CartResponse> {
     const owner = this.requireOwner(req);
     return this.cartService.removeItem(owner, itemId);
+  }
+
+  @Post('coupon')
+  @HttpCode(HttpStatus.OK)
+  @RequireCartOwner()
+  async applyCoupon(
+    @Body(new ZodValidationPipe(applyCouponSchema)) dto: ApplyCouponDto,
+    @Req() req: CartRequest,
+  ): Promise<CartResponse> {
+    const owner = this.requireOwner(req);
+    return this.cartService.applyCoupon(owner, dto);
+  }
+
+  @Delete('coupon')
+  @HttpCode(HttpStatus.OK)
+  @RequireCartOwner()
+  async removeCoupon(@Req() req: CartRequest): Promise<CartResponse> {
+    const owner = this.requireOwner(req);
+    return this.cartService.removeCoupon(owner);
   }
 
   private requireOwner(req: CartRequest): CartOwner {

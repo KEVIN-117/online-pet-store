@@ -7,7 +7,20 @@ import type {
   CartItemRecord,
   CartRecord,
   CartVariantRecord,
+  CouponRecord,
+  CouponType,
 } from '../interfaces/cart-records.interface';
+
+function toNullableDate(value: unknown): Date | null {
+  if (value === null || value === undefined) {
+    return null;
+  }
+  return value instanceof Date ? value : new Date(String(value));
+}
+
+function normalizeCouponType(raw: string): CouponType {
+  return raw === 'percent' ? 'percent' : 'fixed';
+}
 
 @Injectable()
 export class CartDao {
@@ -52,6 +65,7 @@ export class CartDao {
         id: created.id,
         userId: created.userId,
         sessionId: created.sessionId,
+        coupon: null,
         items: [],
       };
     } catch (error) {
@@ -206,20 +220,73 @@ export class CartDao {
     await this.prisma.orm.public.CartItem.where({ id: itemId }).delete();
   }
 
+  async findCouponByCode(code: string): Promise<CouponRecord | null> {
+    const coupon = await this.prisma.orm.public.Coupon.where({ code }).first();
+    if (!coupon) {
+      return null;
+    }
+    return this.mapCouponRow(coupon);
+  }
+
+  async findCouponById(id: number): Promise<CouponRecord | null> {
+    const coupon = await this.prisma.orm.public.Coupon.where({ id }).first();
+    if (!coupon) {
+      return null;
+    }
+    return this.mapCouponRow(coupon);
+  }
+
+  async setCartCoupon(cartId: number, couponId: number | null): Promise<void> {
+    await this.prisma.orm.public.Cart.where({ id: cartId }).update({
+      couponId,
+    });
+  }
+
+  private mapCouponRow(row: {
+    id: number;
+    code: string;
+    type: string;
+    value: number;
+    minPurchase: number;
+    maxUses: number | null;
+    usedCount: number;
+    active: boolean;
+    startsAt: unknown;
+    expiresAt: unknown;
+  }): CouponRecord {
+    return {
+      id: row.id,
+      code: row.code,
+      type: normalizeCouponType(row.type),
+      value: row.value,
+      minPurchase: row.minPurchase,
+      maxUses: row.maxUses,
+      usedCount: row.usedCount,
+      active: row.active,
+      startsAt: toNullableDate(row.startsAt),
+      expiresAt: toNullableDate(row.expiresAt),
+    };
+  }
+
   private async hydrateCart(rawCart: {
     id: number;
     userId: number | null;
     sessionId: string | null;
+    couponId: number | null;
   }): Promise<CartRecord> {
-    const rawItems = await this.prisma.orm.public.CartItem.where({
-      cartId: rawCart.id,
-    }).all();
+    const [rawItems, coupon] = await Promise.all([
+      this.prisma.orm.public.CartItem.where({ cartId: rawCart.id }).all(),
+      rawCart.couponId !== null
+        ? this.findCouponById(rawCart.couponId)
+        : Promise.resolve(null),
+    ]);
 
     if (rawItems.length === 0) {
       return {
         id: rawCart.id,
         userId: rawCart.userId,
         sessionId: rawCart.sessionId,
+        coupon,
         items: [],
       };
     }
@@ -248,6 +315,7 @@ export class CartDao {
       id: rawCart.id,
       userId: rawCart.userId,
       sessionId: rawCart.sessionId,
+      coupon,
       items: hydratedItems,
     };
   }

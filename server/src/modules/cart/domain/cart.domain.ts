@@ -3,6 +3,7 @@ import type {
   CartShippingConfig,
   CartTotalsInputItem,
   CartTotalsResult,
+  CouponRecord,
 } from '../interfaces/cart-records.interface';
 
 const CART_SESSION_ID_REGEX = /^cs_[a-f0-9]{32}$/;
@@ -53,4 +54,62 @@ export function calculateCartTotals(
     freeShippingThreshold: config.shippingFreeThresholdCents,
     total,
   };
+}
+
+export function validateCouponForCart(
+  coupon: CouponRecord,
+  subtotalCents: number,
+  now = new Date(),
+): string | null {
+  if (!coupon.active) {
+    return 'El cupón está inactivo.';
+  }
+
+  if (coupon.startsAt && now.getTime() < coupon.startsAt.getTime()) {
+    return 'El cupón aún no está vigente.';
+  }
+
+  if (coupon.expiresAt && now.getTime() > coupon.expiresAt.getTime()) {
+    return 'El cupón está vencido.';
+  }
+
+  if (coupon.maxUses !== null && coupon.usedCount >= coupon.maxUses) {
+    return 'El cupón alcanzó su límite de usos.';
+  }
+
+  if (subtotalCents <= 0 || subtotalCents < coupon.minPurchase) {
+    return 'El subtotal no alcanza el mínimo de compra requerido para este cupón.';
+  }
+
+  if (
+    coupon.type === 'percent' &&
+    (!Number.isInteger(coupon.value) || coupon.value < 1 || coupon.value > 100)
+  ) {
+    return 'El cupón no es válido.';
+  }
+
+  if (
+    coupon.type === 'fixed' &&
+    (!Number.isInteger(coupon.value) || coupon.value < 1)
+  ) {
+    return 'El cupón no es válido.';
+  }
+
+  return null;
+}
+
+export function calculateCouponDiscount(
+  coupon: CouponRecord,
+  subtotalCents: number,
+): number {
+  if (subtotalCents <= 0) {
+    return 0;
+  }
+
+  if (coupon.type === 'percent') {
+    const raw = Math.round((subtotalCents * coupon.value) / 100);
+    return Math.min(subtotalCents, Math.max(0, raw));
+  }
+
+  return Math.min(subtotalCents, Math.max(0, coupon.value));
 }
