@@ -1,10 +1,15 @@
+import { fakerES as faker } from '@faker-js/faker';
 import type {
   SeedBrand,
   SeedCategory,
   SeedCoupon,
+  SeedImage,
   SeedPetType,
   SeedProduct,
+  SeedVariant,
 } from './interfaces/seed.interface';
+
+export const DEFAULT_FAKER_SEED = 20261216;
 
 export const SEED_PET_TYPES: readonly SeedPetType[] = [
   { name: 'Perros', slug: 'perros', active: true },
@@ -64,7 +69,188 @@ export const SEED_BRANDS: readonly SeedBrand[] = [
   { name: 'BioWing', slug: 'biowing' },
 ];
 
-function placeholderImages(slug: string, name: string) {
+const CATEGORY_GENERATION_SPECS: ReadonlyArray<{
+  categorySlug: string;
+  petTypeSlug: string;
+  skuPrefix: string;
+  brandSlugs: readonly string[];
+  titles: readonly string[];
+  presentations: readonly string[];
+  priceRangeCents: readonly [number, number];
+  count: number;
+}> = [
+  {
+    categorySlug: 'alimento-perros',
+    petTypeSlug: 'perros',
+    skuPrefix: 'DOG-ALI',
+    brandSlugs: ['nutripaws', 'vitalcan'],
+    titles: [
+      'Croquetas cachorro raza mediana',
+      'Alimento hipoalergénico salmón y arroz',
+      'Alimento húmedo estofado de res para perro',
+    ],
+    presentations: ['2 kg', '7.5 kg', '15 kg'],
+    priceRangeCents: [1290, 6890],
+    count: 3,
+  },
+  {
+    categorySlug: 'snacks-perros',
+    petTypeSlug: 'perros',
+    skuPrefix: 'DOG-SNK',
+    brandSlugs: ['nutripaws', 'vitalcan'],
+    titles: [
+      'Snacks dentales menta y clorofila',
+      'Galletas horneadas de avena y manzana',
+      'Tiras deshidratadas de pechuga de pollo',
+    ],
+    presentations: ['120 g', '250 g', '500 g'],
+    priceRangeCents: [590, 2290],
+    count: 3,
+  },
+  {
+    categorySlug: 'juguetes-perros',
+    petTypeSlug: 'perros',
+    skuPrefix: 'DOG-TOY',
+    brandSlugs: ['pawplay'],
+    titles: [
+      'Cuerda trenzada de algodón para tiro',
+      'Pelota interactiva dispensadora de premios',
+    ],
+    presentations: ['Talla S', 'Talla M', 'Talla L'],
+    priceRangeCents: [750, 1890],
+    count: 2,
+  },
+  {
+    categorySlug: 'camas-perros',
+    petTypeSlug: 'perros',
+    skuPrefix: 'DOG-BED',
+    brandSlugs: ['cozypet'],
+    titles: [
+      'Cama ortopédica con funda lavable',
+      'Manta térmica reversible de felpa',
+    ],
+    presentations: ['Mediana', 'Grande'],
+    priceRangeCents: [1490, 6290],
+    count: 2,
+  },
+  {
+    categorySlug: 'higiene-perros',
+    petTypeSlug: 'perros',
+    skuPrefix: 'DOG-HIG',
+    brandSlugs: ['cleanfur'],
+    titles: [
+      'Shampoo hidratante de avena y aloe vera',
+      'Cepillo carda autolimpiante para pelaje',
+    ],
+    presentations: ['250 ml', '500 ml'],
+    priceRangeCents: [890, 1790],
+    count: 2,
+  },
+  {
+    categorySlug: 'alimento-gatos',
+    petTypeSlug: 'gatos',
+    skuPrefix: 'CAT-ALI',
+    brandSlugs: ['miaucare', 'nutripaws'],
+    titles: [
+      'Alimento seco para gato esterilizado',
+      'Croquetas gatito crecimiento saludable',
+      'Paté gourmet de atún y salmón para gato',
+      'Alimento control bolas de pelo para gato',
+    ],
+    presentations: ['1 kg', '3 kg', '7.5 kg'],
+    priceRangeCents: [790, 5990],
+    count: 4,
+  },
+  {
+    categorySlug: 'arena-gatos',
+    petTypeSlug: 'gatos',
+    skuPrefix: 'CAT-ARE',
+    brandSlugs: ['miaucare', 'cozypet', 'cleanfur'],
+    titles: [
+      'Arenero cerrado con filtro de carbón',
+      'Arena ecológica biodegradable de tofu',
+    ],
+    presentations: ['6 L', '10 L', 'Estándar'],
+    priceRangeCents: [1490, 4690],
+    count: 2,
+  },
+  {
+    categorySlug: 'rascadores-gatos',
+    petTypeSlug: 'gatos',
+    skuPrefix: 'CAT-RAS',
+    brandSlugs: ['pawplay', 'cozypet'],
+    titles: [
+      'Varita interactiva con plumas y cascabel',
+      'Túnel plegable crujiente para gato',
+    ],
+    presentations: ['Estándar', 'Deluxe'],
+    priceRangeCents: [890, 2690],
+    count: 2,
+  },
+  {
+    categorySlug: 'higiene-gatos',
+    petTypeSlug: 'gatos',
+    skuPrefix: 'CAT-HIG',
+    brandSlugs: ['cleanfur'],
+    titles: [
+      'Espuma limpiadora en seco para gatos',
+      'Cortaúñas de precisión con tope de seguridad',
+    ],
+    presentations: ['150 ml', '300 ml'],
+    priceRangeCents: [850, 1990],
+    count: 2,
+  },
+  {
+    categorySlug: 'alimento-aves',
+    petTypeSlug: 'aves',
+    skuPrefix: 'AVE-PRO',
+    brandSlugs: ['biowing'],
+    titles: [
+      'Mezcla premium de semillas para periquitos',
+      'Columpio natural de madera y percha mineral',
+    ],
+    presentations: ['500 g', '1.5 kg'],
+    priceRangeCents: [550, 1590],
+    count: 2,
+  },
+  {
+    categorySlug: 'acuarios-peces',
+    petTypeSlug: 'peces',
+    skuPrefix: 'PEC-PRO',
+    brandSlugs: ['aqualife'],
+    titles: [
+      'Alimento en escamas multivitamínico para peces',
+      'Filtro interno silencioso con carbón activo',
+    ],
+    presentations: ['Compacto', 'Estándar'],
+    priceRangeCents: [690, 3490],
+    count: 2,
+  },
+  {
+    categorySlug: 'habitat-roedores',
+    petTypeSlug: 'roedores',
+    skuPrefix: 'ROE-PRO',
+    brandSlugs: ['biowing', 'pawplay'],
+    titles: [
+      'Heno natural Timothy de primer corte',
+      'Rueda silenciosa con soporte para hámster',
+    ],
+    presentations: ['500 g', '1.5 kg'],
+    priceRangeCents: [790, 2190],
+    count: 2,
+  },
+];
+
+function slugify(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+function placeholderImages(slug: string, name: string): SeedImage[] {
   return [
     {
       url: `/images/products/${slug}-1.svg`,
@@ -79,853 +265,205 @@ function placeholderImages(slug: string, name: string) {
   ];
 }
 
-export const SEED_PRODUCTS: readonly SeedProduct[] = [
-  // --- PERROS: Alimento (4) ---
-  {
-    name: 'Alimento seco para perro adulto',
-    slug: 'alimento-seco-perro-adulto',
-    description:
-      'Nutrición balanceada con proteína de pollo real, omega 3 y prebióticos para perros adultos de todas las razas.',
-    brandSlug: 'nutripaws',
-    categorySlug: 'alimento-perros',
-    petTypeSlug: 'perros',
-    rating: 5,
-    active: true,
-    variants: [
-      { presentation: '3 kg', sku: 'NP-DOG-ADU-3KG', price: 1690, stock: 24 },
-      {
-        presentation: '7.5 kg',
-        sku: 'NP-DOG-ADU-7KG',
-        price: 3490,
-        previousPrice: 3990,
-        stock: 15,
-      },
-      {
-        presentation: '15 kg',
-        sku: 'NP-DOG-ADU-15KG',
-        price: 5490,
-        previousPrice: 6490,
-        stock: 12,
-      },
-    ],
-    images: placeholderImages(
-      'alimento-seco-perro-adulto',
-      'Alimento seco para perro adulto',
-    ),
-  },
-  {
-    name: 'Croquetas cachorro raza mediana',
-    slug: 'croquetas-cachorro-raza-mediana',
-    description:
-      'Fórmula rica en DHA, calcio y proteínas altamente digestibles para acompañar el crecimiento de cachorros.',
-    brandSlug: 'vitalcan',
-    categorySlug: 'alimento-perros',
-    petTypeSlug: 'perros',
-    rating: 5,
-    active: true,
-    variants: [
-      { presentation: '2 kg', sku: 'VC-DOG-PUP-2KG', price: 1450, stock: 18 },
-      {
-        presentation: '8 kg',
-        sku: 'VC-DOG-PUP-8KG',
-        price: 4290,
-        previousPrice: 4790,
-        stock: 10,
-      },
-    ],
-    images: placeholderImages(
-      'croquetas-cachorro-raza-mediana',
-      'Croquetas cachorro raza mediana',
-    ),
-  },
-  {
-    name: 'Alimento hipoalergénico salmón y arroz',
-    slug: 'alimento-hipoalergenico-salmon-arroz',
-    description:
-      'Receta libre de granos pesados, formulada con salmón fresco para perros con piel o digestión sensible.',
-    brandSlug: 'nutripaws',
-    categorySlug: 'alimento-perros',
-    petTypeSlug: 'perros',
-    rating: 4,
-    active: true,
-    variants: [
-      { presentation: '3 kg', sku: 'NP-DOG-SAL-3KG', price: 2290, stock: 14 },
-      {
-        presentation: '12 kg',
-        sku: 'NP-DOG-SAL-12KG',
-        price: 6890,
-        previousPrice: 7490,
-        stock: 6,
-      },
-    ],
-    images: placeholderImages(
-      'alimento-hipoalergenico-salmon-arroz',
-      'Alimento hipoalergénico salmón y arroz',
-    ),
-  },
-  {
-    name: 'Alimento húmedo estofado de res para perro',
-    slug: 'alimento-humedo-estofado-res-perro',
-    description:
-      'Trozos tiernos de carne de res en salsa natural sin conservantes artificiales.',
-    brandSlug: 'vitalcan',
-    categorySlug: 'alimento-perros',
-    petTypeSlug: 'perros',
-    rating: 4,
-    active: true,
-    variants: [
-      {
-        presentation: 'Pack x3 (340 g)',
-        sku: 'VC-DOG-WET-3PK',
-        price: 990,
-        stock: 30,
-      },
-      {
-        presentation: 'Pack x6 (340 g)',
-        sku: 'VC-DOG-WET-6PK',
-        price: 1850,
-        previousPrice: 1980,
-        stock: 16,
-      },
-    ],
-    images: placeholderImages(
-      'alimento-humedo-estofado-res-perro',
-      'Alimento húmedo estofado de res para perro',
-    ),
-  },
+function createShowcaseProducts(): SeedProduct[] {
+  return [
+    {
+      name: 'Alimento seco para perro adulto',
+      slug: 'alimento-seco-perro-adulto',
+      description:
+        'Nutrición balanceada con proteína de pollo real, omega 3 y prebióticos para perros adultos de todas las razas.',
+      brandSlug: 'nutripaws',
+      categorySlug: 'alimento-perros',
+      petTypeSlug: 'perros',
+      rating: 5,
+      active: true,
+      variants: [
+        { presentation: '3 kg', sku: 'NP-DOG-ADU-3KG', price: 1690, stock: 24 },
+        {
+          presentation: '7.5 kg',
+          sku: 'NP-DOG-ADU-7KG',
+          price: 3490,
+          previousPrice: 3990,
+          stock: 15,
+        },
+        {
+          presentation: '15 kg',
+          sku: 'NP-DOG-ADU-15KG',
+          price: 5490,
+          previousPrice: 6490,
+          stock: 12,
+        },
+      ],
+      images: placeholderImages(
+        'alimento-seco-perro-adulto',
+        'Alimento seco para perro adulto',
+      ),
+    },
+    {
+      name: 'Arena aglomerante para gato 10 L',
+      slug: 'arena-aglomerante-gato',
+      description:
+        'Bentonita natural ultra aglomerante con carbón activado, libre de polvo y control de olores por 30 días.',
+      brandSlug: 'miaucare',
+      categorySlug: 'arena-gatos',
+      petTypeSlug: 'gatos',
+      rating: 4,
+      active: true,
+      variants: [
+        { presentation: '5 L', sku: 'MC-ARE-AGL-5L', price: 1090, stock: 28 },
+        { presentation: '10 L', sku: 'MC-ARE-AGL-10L', price: 1850, stock: 20 },
+        {
+          presentation: '20 L',
+          sku: 'MC-ARE-AGL-20L',
+          price: 3390,
+          previousPrice: 3690,
+          stock: 7,
+        },
+      ],
+      images: placeholderImages(
+        'arena-aglomerante-gato',
+        'Arena aglomerante para gato 10 L',
+      ),
+    },
+    {
+      name: 'Rascador torre de 3 niveles',
+      slug: 'rascador-torre-3-niveles',
+      description:
+        'Postes revestidos en sisal natural, cueva acogedora y plataformas acolchadas con pompón colgante.',
+      brandSlug: 'cozypet',
+      categorySlug: 'rascadores-gatos',
+      petTypeSlug: 'gatos',
+      rating: 5,
+      active: true,
+      variants: [
+        {
+          presentation: 'Arena / Beige',
+          sku: 'CP-RAS-3NV-BEI',
+          price: 7900,
+          stock: 8,
+        },
+        {
+          presentation: 'Gris Grafito',
+          sku: 'CP-RAS-3NV-GRI',
+          price: 7900,
+          previousPrice: 8900,
+          stock: 5,
+        },
+      ],
+      images: placeholderImages(
+        'rascador-torre-3-niveles',
+        'Rascador torre de 3 niveles',
+      ),
+    },
+    {
+      name: 'Juguete mordedor de caucho natural',
+      slug: 'juguete-mordedor-caucho-natural',
+      description:
+        'Mordedor resistente de caucho natural no tóxico, rellenable con premios para estimulación mental.',
+      brandSlug: 'pawplay',
+      categorySlug: 'juguetes-perros',
+      petTypeSlug: 'perros',
+      rating: 4,
+      active: true,
+      variants: [
+        {
+          presentation: 'Talla M',
+          sku: 'PP-TOY-CAU-M',
+          price: 1290,
+          stock: 25,
+        },
+        {
+          presentation: 'Talla L',
+          sku: 'PP-TOY-CAU-L',
+          price: 1690,
+          stock: 14,
+        },
+      ],
+      images: placeholderImages(
+        'juguete-mordedor-caucho-natural',
+        'Juguete mordedor de caucho natural',
+      ),
+    },
+  ];
+}
 
-  // --- PERROS: Snacks (3) ---
-  {
-    name: 'Snacks dentales menta y clorofila',
-    slug: 'snacks-dentales-menta-clorofila',
-    description:
-      'Barritas masticables con textura estriada que ayudan a reducir el sarro y refrescan el aliento.',
-    brandSlug: 'vitalcan',
-    categorySlug: 'snacks-perros',
-    petTypeSlug: 'perros',
-    rating: 5,
-    active: true,
-    variants: [
-      {
-        presentation: '7 unidades',
-        sku: 'VC-SNK-DEN-7U',
-        price: 650,
-        stock: 35,
-      },
-      {
-        presentation: '28 unidades',
-        sku: 'VC-SNK-DEN-28U',
-        price: 2190,
-        previousPrice: 2490,
-        stock: 14,
-      },
-    ],
-    images: placeholderImages(
-      'snacks-dentales-menta-clorofila',
-      'Snacks dentales menta y clorofila',
-    ),
-  },
-  {
-    name: 'Galletas horneadas de avena y manzana',
-    slug: 'galletas-horneadas-avena-manzana',
-    description:
-      'Premios naturales horneados lentamente, ideales para entrenamiento diario.',
-    brandSlug: 'nutripaws',
-    categorySlug: 'snacks-perros',
-    petTypeSlug: 'perros',
-    rating: 4,
-    active: true,
-    variants: [
-      { presentation: '250 g', sku: 'NP-SNK-AVE-250', price: 590, stock: 28 },
-      { presentation: '500 g', sku: 'NP-SNK-AVE-500', price: 1050, stock: 19 },
-    ],
-    images: placeholderImages(
-      'galletas-horneadas-avena-manzana',
-      'Galletas horneadas de avena y manzana',
-    ),
-  },
-  {
-    name: 'Tiras deshidratadas de pechuga de pollo',
-    slug: 'tiras-deshidratadas-pechuga-pollo',
-    description:
-      '100 % pechuga de pollo deshidratada al aire, alto aporte proteico y bajo contenido graso.',
-    brandSlug: 'nutripaws',
-    categorySlug: 'snacks-perros',
-    petTypeSlug: 'perros',
-    rating: 5,
-    active: true,
-    variants: [
-      { presentation: '120 g', sku: 'NP-SNK-POL-120', price: 790, stock: 22 },
-      {
-        presentation: '300 g',
-        sku: 'NP-SNK-POL-300',
-        price: 1790,
-        previousPrice: 1990,
-        stock: 0,
-      },
-    ],
-    images: placeholderImages(
-      'tiras-deshidratadas-pechuga-pollo',
-      'Tiras deshidratadas de pechuga de pollo',
-    ),
-  },
+export function buildSeedProducts(
+  seed = DEFAULT_FAKER_SEED,
+): readonly SeedProduct[] {
+  faker.seed(seed);
 
-  // --- PERROS: Juguetes (3) ---
-  {
-    name: 'Juguete mordedor de caucho natural',
-    slug: 'juguete-mordedor-caucho-natural',
-    description:
-      'Mordedor resistente de caucho natural no tóxico, rellenable con premios para estimulación mental.',
-    brandSlug: 'pawplay',
-    categorySlug: 'juguetes-perros',
-    petTypeSlug: 'perros',
-    rating: 4,
-    active: true,
-    variants: [
-      { presentation: 'Talla M', sku: 'PP-TOY-CAU-M', price: 1290, stock: 25 },
-      { presentation: 'Talla L', sku: 'PP-TOY-CAU-L', price: 1690, stock: 14 },
-    ],
-    images: placeholderImages(
-      'juguete-mordedor-caucho-natural',
-      'Juguete mordedor de caucho natural',
-    ),
-  },
-  {
-    name: 'Cuerda trenzada de algodón para tiro',
-    slug: 'cuerda-trenzada-algodon-tiro',
-    description:
-      'Cuerda gruesa de algodón natural con doble nudo, perfecta para juegos interactivos.',
-    brandSlug: 'pawplay',
-    categorySlug: 'juguetes-perros',
-    petTypeSlug: 'perros',
-    rating: 4,
-    active: true,
-    variants: [
-      { presentation: '35 cm', sku: 'PP-TOY-CUE-35', price: 750, stock: 30 },
-      { presentation: '55 cm', sku: 'PP-TOY-CUE-55', price: 1090, stock: 17 },
-    ],
-    images: placeholderImages(
-      'cuerda-trenzada-algodon-tiro',
-      'Cuerda trenzada de algodón para tiro',
-    ),
-  },
-  {
-    name: 'Pelota interactiva dispensadora de premios',
-    slug: 'pelota-interactiva-dispensadora-premios',
-    description:
-      'Pelota con laberinto interno que libera croquetas mientras tu perro juega y reduce la ansiedad.',
-    brandSlug: 'pawplay',
-    categorySlug: 'juguetes-perros',
-    petTypeSlug: 'perros',
-    rating: 5,
-    active: true,
-    variants: [
-      {
-        presentation: 'Diámetro 8 cm',
-        sku: 'PP-TOY-PEL-8',
-        price: 1150,
-        stock: 20,
-      },
-      {
-        presentation: 'Diámetro 11 cm',
-        sku: 'PP-TOY-PEL-11',
-        price: 1490,
-        previousPrice: 1690,
-        stock: 11,
-      },
-    ],
-    images: placeholderImages(
-      'pelota-interactiva-dispensadora-premios',
-      'Pelota interactiva dispensadora de premios',
-    ),
-  },
+  const products: SeedProduct[] = createShowcaseProducts();
+  const seenSlugs = new Set<string>(products.map((p) => p.slug));
+  const seenSkus = new Set<string>(
+    products.flatMap((p) => p.variants.map((v) => v.sku)),
+  );
 
-  // --- PERROS: Camas y Descanso (2) ---
-  {
-    name: 'Cama ortopédica con funda lavable',
-    slug: 'cama-ortopedica-funda-lavable',
-    description:
-      'Espuma viscoelástica de alta densidad que protege articulaciones, con funda desenfundable lavable.',
-    brandSlug: 'cozypet',
-    categorySlug: 'camas-perros',
-    petTypeSlug: 'perros',
-    rating: 5,
-    active: true,
-    variants: [
-      {
-        presentation: 'Mediana (75x55 cm)',
-        sku: 'CP-BED-ORT-M',
-        price: 4590,
-        previousPrice: 5290,
-        stock: 9,
-      },
-      {
-        presentation: 'Grande (100x70 cm)',
-        sku: 'CP-BED-ORT-L',
-        price: 6290,
-        previousPrice: 6990,
-        stock: 5,
-      },
-    ],
-    images: placeholderImages(
-      'cama-ortopedica-funda-lavable',
-      'Cama ortopédica con funda lavable',
-    ),
-  },
-  {
-    name: 'Manta térmica reversible de felpa',
-    slug: 'manta-termica-reversible-felpa',
-    description:
-      'Manta suave y abrigadora de microfibra reversible para proteger sillones y camas.',
-    brandSlug: 'cozypet',
-    categorySlug: 'camas-perros',
-    petTypeSlug: 'perros',
-    rating: 4,
-    active: true,
-    variants: [
-      {
-        presentation: '80x100 cm',
-        sku: 'CP-MAN-FEL-M',
-        price: 1490,
-        stock: 18,
-      },
-      {
-        presentation: '120x150 cm',
-        sku: 'CP-MAN-FEL-L',
-        price: 2190,
-        stock: 12,
-      },
-    ],
-    images: placeholderImages(
-      'manta-termica-reversible-felpa',
-      'Manta térmica reversible de felpa',
-    ),
-  },
+  for (const spec of CATEGORY_GENERATION_SPECS) {
+    for (let i = 0; i < spec.count; i++) {
+      const name = spec.titles[i] ?? faker.commerce.productName();
+      let slug = slugify(name);
+      while (seenSlugs.has(slug)) {
+        slug = `${slug}-${faker.string.alphanumeric({ length: 4, casing: 'lower' })}`;
+      }
+      seenSlugs.add(slug);
 
-  // --- PERROS: Higiene y Cuidado (2) ---
-  {
-    name: 'Shampoo hidratante de avena y aloe vera',
-    slug: 'shampoo-hidratante-avena-aloe',
-    description:
-      'Limpieza suave sin sulfatos ni parabenos que calma la piel sensible y deja brillo natural.',
-    brandSlug: 'cleanfur',
-    categorySlug: 'higiene-perros',
-    petTypeSlug: 'perros',
-    rating: 5,
-    active: true,
-    variants: [
-      { presentation: '250 ml', sku: 'CF-SHP-AVE-250', price: 950, stock: 26 },
-      {
-        presentation: '500 ml',
-        sku: 'CF-SHP-AVE-500',
-        price: 1590,
-        previousPrice: 1790,
-        stock: 14,
-      },
-    ],
-    images: placeholderImages(
-      'shampoo-hidratante-avena-aloe',
-      'Shampoo hidratante de avena y aloe vera',
-    ),
-  },
-  {
-    name: 'Cepillo carda autolimpiante para pelaje',
-    slug: 'cepillo-carda-autolimpiante-pelaje',
-    description:
-      'Cerdas de acero con puntas protegidas y botón de liberación rápida para retirar el pelo muerto.',
-    brandSlug: 'cleanfur',
-    categorySlug: 'higiene-perros',
-    petTypeSlug: 'perros',
-    rating: 4,
-    active: true,
-    variants: [
-      {
-        presentation: 'Pelo corto',
-        sku: 'CF-CEP-AUT-C',
-        price: 1350,
-        stock: 16,
-      },
-      {
-        presentation: 'Pelo largo',
-        sku: 'CF-CEP-AUT-L',
-        price: 1490,
-        stock: 13,
-      },
-    ],
-    images: placeholderImages(
-      'cepillo-carda-autolimpiante-pelaje',
-      'Cepillo carda autolimpiante para pelaje',
-    ),
-  },
+      const brandSlug = faker.helpers.arrayElement(spec.brandSlugs);
+      const [minPrice, maxPrice] = spec.priceRangeCents;
+      const basePrice =
+        Math.round(faker.number.int({ min: minPrice, max: maxPrice }) / 10) *
+        10;
 
-  // --- GATOS: Alimento (4) ---
-  {
-    name: 'Alimento seco para gato esterilizado',
-    slug: 'alimento-seco-gato-esterilizado',
-    description:
-      'Control de peso y cuidado del tracto urinario con L-carnitina y proteínas magras de pavo.',
-    brandSlug: 'miaucare',
-    categorySlug: 'alimento-gatos',
-    petTypeSlug: 'gatos',
-    rating: 5,
-    active: true,
-    variants: [
-      { presentation: '1.5 kg', sku: 'MC-CAT-EST-15', price: 1590, stock: 22 },
-      {
-        presentation: '3 kg',
-        sku: 'MC-CAT-EST-3KG',
-        price: 2890,
-        previousPrice: 3290,
-        stock: 16,
-      },
-      {
-        presentation: '7.5 kg',
-        sku: 'MC-CAT-EST-7KG',
-        price: 5990,
-        previousPrice: 6590,
-        stock: 8,
-      },
-    ],
-    images: placeholderImages(
-      'alimento-seco-gato-esterilizado',
-      'Alimento seco para gato esterilizado',
-    ),
-  },
-  {
-    name: 'Croquetas gatito crecimiento saludable',
-    slug: 'croquetas-gatito-crecimiento-saludable',
-    description:
-      'Croquetas pequeñas con taurina, vitaminas y calostro para gatitos de 2 a 12 meses.',
-    brandSlug: 'miaucare',
-    categorySlug: 'alimento-gatos',
-    petTypeSlug: 'gatos',
-    rating: 5,
-    active: true,
-    variants: [
-      { presentation: '1 kg', sku: 'MC-CAT-KIT-1KG', price: 1190, stock: 20 },
-      { presentation: '3 kg', sku: 'MC-CAT-KIT-3KG', price: 3090, stock: 11 },
-    ],
-    images: placeholderImages(
-      'croquetas-gatito-crecimiento-saludable',
-      'Croquetas gatito crecimiento saludable',
-    ),
-  },
-  {
-    name: 'Paté gourmet de atún y salmón para gato',
-    slug: 'pate-gourmet-atun-salmon-gato',
-    description:
-      'Alimento húmedo de textura cremosa que promueve la hidratación diaria del gato.',
-    brandSlug: 'miaucare',
-    categorySlug: 'alimento-gatos',
-    petTypeSlug: 'gatos',
-    rating: 4,
-    active: true,
-    variants: [
-      {
-        presentation: 'Pack x4 (85 g)',
-        sku: 'MC-CAT-PAT-4PK',
-        price: 790,
-        stock: 34,
-      },
-      {
-        presentation: 'Pack x12 (85 g)',
-        sku: 'MC-CAT-PAT-12P',
-        price: 2150,
-        previousPrice: 2370,
-        stock: 15,
-      },
-    ],
-    images: placeholderImages(
-      'pate-gourmet-atun-salmon-gato',
-      'Paté gourmet de atún y salmón para gato',
-    ),
-  },
-  {
-    name: 'Alimento control bolas de pelo para gato',
-    slug: 'alimento-control-bolas-pelo-gato',
-    description:
-      'Rico en fibras naturales y malta para favorecer el tránsito intestinal en gatos de pelo largo.',
-    brandSlug: 'nutripaws',
-    categorySlug: 'alimento-gatos',
-    petTypeSlug: 'gatos',
-    rating: 4,
-    active: true,
-    variants: [
-      { presentation: '1.5 kg', sku: 'NP-CAT-HBL-15', price: 1690, stock: 17 },
-      { presentation: '4 kg', sku: 'NP-CAT-HBL-4KG', price: 3890, stock: 9 },
-    ],
-    images: placeholderImages(
-      'alimento-control-bolas-pelo-gato',
-      'Alimento control bolas de pelo para gato',
-    ),
-  },
+      const variants: SeedVariant[] = spec.presentations.map(
+        (presentation, variantIdx) => {
+          let sku = `${spec.skuPrefix}-${faker.string.alphanumeric({ length: 6, casing: 'upper' })}`;
+          while (seenSkus.has(sku)) {
+            sku = `${spec.skuPrefix}-${faker.string.alphanumeric({ length: 6, casing: 'upper' })}`;
+          }
+          seenSkus.add(sku);
 
-  // --- GATOS: Arena y Sanitarios (3) ---
-  {
-    name: 'Arena aglomerante para gato 10 L',
-    slug: 'arena-aglomerante-gato',
-    description:
-      'Bentonita natural ultra aglomerante con carbón activado, libre de polvo y control de olores por 30 días.',
-    brandSlug: 'miaucare',
-    categorySlug: 'arena-gatos',
-    petTypeSlug: 'gatos',
-    rating: 4,
-    active: true,
-    variants: [
-      { presentation: '5 L', sku: 'MC-ARE-AGL-5L', price: 1090, stock: 28 },
-      { presentation: '10 L', sku: 'MC-ARE-AGL-10L', price: 1850, stock: 20 },
-      {
-        presentation: '20 L',
-        sku: 'MC-ARE-AGL-20L',
-        price: 3390,
-        previousPrice: 3690,
-        stock: 7,
-      },
-    ],
-    images: placeholderImages(
-      'arena-aglomerante-gato',
-      'Arena aglomerante para gato 10 L',
-    ),
-  },
-  {
-    name: 'Arenero cerrado con filtro de carbón',
-    slug: 'arenero-cerrado-filtro-carbon',
-    description:
-      'Bandeja sanitaria cubierta con puerta abatible, filtro antiolor reemplazable y pala incluida.',
-    brandSlug: 'cozypet',
-    categorySlug: 'arena-gatos',
-    petTypeSlug: 'gatos',
-    rating: 5,
-    active: true,
-    variants: [
-      {
-        presentation: 'Estándar',
-        sku: 'CP-ARN-CER-STD',
-        price: 3490,
-        stock: 12,
-      },
-      {
-        presentation: 'Jumbo',
-        sku: 'CP-ARN-CER-JMB',
-        price: 4690,
-        previousPrice: 5190,
-        stock: 6,
-      },
-    ],
-    images: placeholderImages(
-      'arenero-cerrado-filtro-carbon',
-      'Arenero cerrado con filtro de carbón',
-    ),
-  },
-  {
-    name: 'Arena ecológica biodegradable de tofu',
-    slug: 'arena-ecologica-biodegradable-tofu',
-    description:
-      'Pellets vegetales de rápida absorción, 100 % biodegradables y suaves para las patitas.',
-    brandSlug: 'cleanfur',
-    categorySlug: 'arena-gatos',
-    petTypeSlug: 'gatos',
-    rating: 5,
-    active: true,
-    variants: [
-      {
-        presentation: '6 L Natural',
-        sku: 'CF-ARE-TOF-6N',
-        price: 1590,
-        stock: 19,
-      },
-      {
-        presentation: '6 L Té Verde',
-        sku: 'CF-ARE-TOF-6T',
-        price: 1650,
-        stock: 0,
-      },
-    ],
-    images: placeholderImages(
-      'arena-ecologica-biodegradable-tofu',
-      'Arena ecológica biodegradable de tofu',
-    ),
-  },
+          const scaledPrice =
+            basePrice +
+            variantIdx * faker.number.int({ min: 30, max: 90 }) * 10;
+          const hasDiscount = faker.datatype.boolean({ probability: 0.35 });
+          const previousPrice = hasDiscount
+            ? scaledPrice + faker.number.int({ min: 20, max: 100 }) * 10
+            : undefined;
 
-  // --- GATOS: Rascadores y Juguetes (3) ---
-  {
-    name: 'Rascador torre de 3 niveles',
-    slug: 'rascador-torre-3-niveles',
-    description:
-      'Postes revestidos en sisal natural, cueva acogedora y plataformas acolchadas con pompón colgante.',
-    brandSlug: 'cozypet',
-    categorySlug: 'rascadores-gatos',
-    petTypeSlug: 'gatos',
-    rating: 5,
-    active: true,
-    variants: [
-      {
-        presentation: 'Arena / Beige',
-        sku: 'CP-RAS-3NV-BEI',
-        price: 7900,
-        stock: 8,
-      },
-      {
-        presentation: 'Gris Grafito',
-        sku: 'CP-RAS-3NV-GRI',
-        price: 7900,
-        previousPrice: 8900,
-        stock: 5,
-      },
-    ],
-    images: placeholderImages(
-      'rascador-torre-3-niveles',
-      'Rascador torre de 3 niveles',
-    ),
-  },
-  {
-    name: 'Varita interactiva con plumas y cascabel',
-    slug: 'varita-interactiva-plumas-cascabel',
-    description:
-      'Estimula el instinto cazador de tu gato con mango ergonómico y 3 repuestos intercambiables.',
-    brandSlug: 'pawplay',
-    categorySlug: 'rascadores-gatos',
-    petTypeSlug: 'gatos',
-    rating: 4,
-    active: true,
-    variants: [
-      {
-        presentation: 'Set x1 + 3 repuestos',
-        sku: 'PP-CAT-VAR-3R',
-        price: 890,
-        stock: 27,
-      },
-      {
-        presentation: 'Set x2 + 6 repuestos',
-        sku: 'PP-CAT-VAR-6R',
-        price: 1590,
-        stock: 14,
-      },
-    ],
-    images: placeholderImages(
-      'varita-interactiva-plumas-cascabel',
-      'Varita interactiva con plumas y cascabel',
-    ),
-  },
-  {
-    name: 'Túnel plegable crujiente para gato',
-    slug: 'tunel-plegable-crujiente-gato',
-    description:
-      'Túnel de poliéster resistente con papel crujiente interno y abertura central de exploración.',
-    brandSlug: 'pawplay',
-    categorySlug: 'rascadores-gatos',
-    petTypeSlug: 'gatos',
-    rating: 4,
-    active: true,
-    variants: [
-      {
-        presentation: 'Recto 120 cm',
-        sku: 'PP-CAT-TUN-120',
-        price: 1890,
-        stock: 15,
-      },
-      {
-        presentation: 'Forma T 130 cm',
-        sku: 'PP-CAT-TUN-130T',
-        price: 2490,
-        stock: 9,
-      },
-    ],
-    images: placeholderImages(
-      'tunel-plegable-crujiente-gato',
-      'Túnel plegable crujiente para gato',
-    ),
-  },
+          // La primera variante siempre tiene stock > 0; las secundarias pueden probar estado "Agotado"
+          const stock =
+            variantIdx === 0
+              ? faker.number.int({ min: 8, max: 35 })
+              : faker.datatype.boolean({ probability: 0.15 })
+                ? 0
+                : faker.number.int({ min: 4, max: 24 });
 
-  // --- GATOS: Higiene Felina (2) ---
-  {
-    name: 'Espuma limpiadora en seco para gatos',
-    slug: 'espuma-limpiadora-seco-gatos',
-    description:
-      'Limpieza sin enjuague con extracto de manzanilla, ideal para gatos que rechazan el agua.',
-    brandSlug: 'cleanfur',
-    categorySlug: 'higiene-gatos',
-    petTypeSlug: 'gatos',
-    rating: 4,
-    active: true,
-    variants: [
-      { presentation: '150 ml', sku: 'CF-CAT-ESP-150', price: 1190, stock: 21 },
-      { presentation: '300 ml', sku: 'CF-CAT-ESP-300', price: 1990, stock: 10 },
-    ],
-    images: placeholderImages(
-      'espuma-limpiadora-seco-gatos',
-      'Espuma limpiadora en seco para gatos',
-    ),
-  },
-  {
-    name: 'Cortaúñas de precisión con tope de seguridad',
-    slug: 'cortaunas-precision-tope-seguridad',
-    description:
-      'Cuchillas de acero inoxidable con ángulo ergonómico para un corte limpio y seguro.',
-    brandSlug: 'cleanfur',
-    categorySlug: 'higiene-gatos',
-    petTypeSlug: 'gatos',
-    rating: 5,
-    active: true,
-    variants: [
-      {
-        presentation: 'Estándar',
-        sku: 'CF-CAT-CUN-STD',
-        price: 850,
-        stock: 24,
-      },
-      {
-        presentation: 'Con lima incluida',
-        sku: 'CF-CAT-CUN-LIM',
-        price: 1090,
-        stock: 16,
-      },
-    ],
-    images: placeholderImages(
-      'cortaunas-precision-tope-seguridad',
-      'Cortaúñas de precisión con tope de seguridad',
-    ),
-  },
+          return {
+            presentation,
+            sku,
+            price: scaledPrice,
+            ...(previousPrice !== undefined ? { previousPrice } : {}),
+            stock,
+          };
+        },
+      );
 
-  // --- AVES (2) ---
-  {
-    name: 'Mezcla premium de semillas para periquitos y agapornis',
-    slug: 'mezcla-semillas-periquitos-agapornis',
-    description:
-      'Mijo seleccionado, alpiste y vitaminas minerales para plumaje brillante y energía diaria.',
-    brandSlug: 'biowing',
-    categorySlug: 'alimento-aves',
-    petTypeSlug: 'aves',
-    rating: 5,
-    active: true,
-    variants: [
-      { presentation: '500 g', sku: 'BW-AVE-SEM-500', price: 550, stock: 30 },
-      { presentation: '1.5 kg', sku: 'BW-AVE-SEM-15K', price: 1390, stock: 14 },
-    ],
-    images: placeholderImages(
-      'mezcla-semillas-periquitos-agapornis',
-      'Mezcla premium de semillas para periquitos y agapornis',
-    ),
-  },
-  {
-    name: 'Columpio natural de madera y percha mineral',
-    slug: 'columpio-madera-percha-mineral',
-    description:
-      'Accesorio seguro para jaula que ejercita las patas y ayuda al desgaste natural del pico.',
-    brandSlug: 'biowing',
-    categorySlug: 'alimento-aves',
-    petTypeSlug: 'aves',
-    rating: 4,
-    active: true,
-    variants: [
-      { presentation: 'Pequeño', sku: 'BW-AVE-COL-S', price: 690, stock: 18 },
-      { presentation: 'Mediano', sku: 'BW-AVE-COL-M', price: 950, stock: 12 },
-    ],
-    images: placeholderImages(
-      'columpio-madera-percha-mineral',
-      'Columpio natural de madera y percha mineral',
-    ),
-  },
+      products.push({
+        name,
+        slug,
+        description: `${name}. ${faker.commerce.productDescription()}`,
+        brandSlug,
+        categorySlug: spec.categorySlug,
+        petTypeSlug: spec.petTypeSlug,
+        rating: faker.number.int({ min: 4, max: 5 }),
+        active: true,
+        variants,
+        images: placeholderImages(slug, name),
+      });
+    }
+  }
 
-  // --- PECES (2) ---
-  {
-    name: 'Alimento en escamas multivitamínico para peces tropicales',
-    slug: 'alimento-escamas-peces-tropicales',
-    description:
-      'Escamas flotantes de alta digestibilidad que realzan el color y no enturbian el agua.',
-    brandSlug: 'aqualife',
-    categorySlug: 'acuarios-peces',
-    petTypeSlug: 'peces',
-    rating: 5,
-    active: true,
-    variants: [
-      { presentation: '50 g', sku: 'AL-PEC-ESC-50', price: 690, stock: 26 },
-      { presentation: '150 g', sku: 'AL-PEC-ESC-150', price: 1590, stock: 13 },
-    ],
-    images: placeholderImages(
-      'alimento-escamas-peces-tropicales',
-      'Alimento en escamas multivitamínico para peces tropicales',
-    ),
-  },
-  {
-    name: 'Filtro interno silencioso con carbón activo',
-    slug: 'filtro-interno-silencioso-carbon-activo',
-    description:
-      'Filtración mecánica y biológica continua para mantener el agua cristalina en acuarios domésticos.',
-    brandSlug: 'aqualife',
-    categorySlug: 'acuarios-peces',
-    petTypeSlug: 'peces',
-    rating: 4,
-    active: true,
-    variants: [
-      {
-        presentation: 'Hasta 60 L (300 L/h)',
-        sku: 'AL-PEC-FIL-60',
-        price: 2490,
-        stock: 11,
-      },
-      {
-        presentation: 'Hasta 120 L (600 L/h)',
-        sku: 'AL-PEC-FIL-120',
-        price: 3490,
-        previousPrice: 3990,
-        stock: 7,
-      },
-    ],
-    images: placeholderImages(
-      'filtro-interno-silencioso-carbon-activo',
-      'Filtro interno silencioso con carbón activo',
-    ),
-  },
-
-  // --- ROEDORES (2) ---
-  {
-    name: 'Heno natural Timothy de primer corte',
-    slug: 'heno-natural-timothy-primer-corte',
-    description:
-      'Heno verde aromático rico en fibra larga, esencial para la digestión de conejos y cobayas.',
-    brandSlug: 'biowing',
-    categorySlug: 'habitat-roedores',
-    petTypeSlug: 'roedores',
-    rating: 5,
-    active: true,
-    variants: [
-      { presentation: '500 g', sku: 'BW-ROE-HEN-500', price: 790, stock: 24 },
-      {
-        presentation: '1.5 kg',
-        sku: 'BW-ROE-HEN-15K',
-        price: 1890,
-        previousPrice: 2150,
-        stock: 12,
-      },
-    ],
-    images: placeholderImages(
-      'heno-natural-timothy-primer-corte',
-      'Heno natural Timothy de primer corte',
-    ),
-  },
-  {
-    name: 'Rueda silenciosa con soporte para hámster',
-    slug: 'rueda-silenciosa-soporte-hamster',
-    description:
-      'Superficie continua sin rejillas que protege las patas y rodamiento ultrasilencioso.',
-    brandSlug: 'pawplay',
-    categorySlug: 'habitat-roedores',
-    petTypeSlug: 'roedores',
-    rating: 4,
-    active: true,
-    variants: [
-      { presentation: '17 cm', sku: 'PP-ROE-RUE-17', price: 1290, stock: 15 },
-      { presentation: '22 cm', sku: 'PP-ROE-RUE-22', price: 1690, stock: 9 },
-    ],
-    images: placeholderImages(
-      'rueda-silenciosa-soporte-hamster',
-      'Rueda silenciosa con soporte para hámster',
-    ),
-  },
-
-  // --- INACTIVO (1, para probar filtrado de catálogo activo) ---
-  {
+  // 1 producto inactivo para probar filtrado de catálogo y carrito
+  products.push({
     name: 'Collar edición limitada temporada anterior',
     slug: 'collar-edicion-limitada-temporada-anterior',
     description:
@@ -943,8 +481,12 @@ export const SEED_PRODUCTS: readonly SeedProduct[] = [
       'collar-edicion-limitada-temporada-anterior',
       'Collar edición limitada temporada anterior',
     ),
-  },
-];
+  });
+
+  return products;
+}
+
+export const SEED_PRODUCTS: readonly SeedProduct[] = buildSeedProducts();
 
 export const SEED_COUPONS: readonly SeedCoupon[] = [
   {

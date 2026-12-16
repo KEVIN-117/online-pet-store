@@ -1,4 +1,6 @@
 import {
+  buildSeedProducts,
+  DEFAULT_FAKER_SEED,
   SEED_BRANDS,
   SEED_CATEGORIES,
   SEED_COUPONS,
@@ -149,5 +151,12 @@ describe('Prisma development seed (SRV-012)', () => {
       );
       expect(table.rows.length).toBe(countsAfterFirst[name].rows);
     }
+  });
+
+  it('genera el catálogo con @faker-js/faker de forma 100 % determinista para la misma semilla', () => {
+    const first = buildSeedProducts(DEFAULT_FAKER_SEED);
+    const second = buildSeedProducts(DEFAULT_FAKER_SEED);
+    expect(first).toEqual(second);
+    expect(first.filter((p) => p.active).length).toBe(32);
   });
 });
