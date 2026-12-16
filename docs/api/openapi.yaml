@@ -228,7 +228,7 @@ paths:
       summary: Suscribir un correo al boletín
       description: >-
         Registra un correo electrónico en el boletín de novedades. Valida el formato del correo
-        y rechaza correos ya suscritos con `409`. Endpoint público.
+        y rechaza correos inválidos o ya suscritos con `422`. Endpoint público.
       security: []
       requestBody:
         required: true
@@ -243,10 +243,10 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/NewsletterSubscribeResponse'
-        '409':
-          $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
 
   /api/v1/cart:
     get:

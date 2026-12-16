@@ -245,3 +245,10 @@ model OrderItem {
   lineTotal    Int
   createdAt    DateTime       @default(now()) @onCreate(now())
 }
+
+model NewsletterSubscription {
+  id           Int      @id @default(autoincrement())
+  email        String   @unique
+  subscribedAt DateTime @default(now()) @onCreate(now())
+  createdAt    DateTime @default(now()) @onCreate(now())
+}

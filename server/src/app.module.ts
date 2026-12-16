@@ -10,6 +10,7 @@ import { PrismaModule } from './core/prisma/prisma.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { CartModule } from './modules/cart/cart.module';
 import { MailModule } from './modules/mail/mail.module';
+import { NewsletterModule } from './modules/newsletter/newsletter.module';
 import { OrdersModule } from './modules/orders/orders.module';
 import { ProductsModule } from './modules/products/products.module';
 
@@ -26,6 +27,7 @@ import { ProductsModule } from './modules/products/products.module';
     MailModule.forRoot(),
     AuthModule,
     CartModule,
+    NewsletterModule,
     OrdersModule,
     ProductsModule,
     ServeStaticModule.forRoot({
