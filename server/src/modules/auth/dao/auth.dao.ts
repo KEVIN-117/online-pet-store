@@ -5,42 +5,12 @@ import {
   BASE_ROLES,
   BASE_ROLE_PERMISSIONS,
 } from '../domain/rbac-seed';
-
-export interface AuthUserRecord {
-  id: number;
-  name: string;
-  email: string;
-  passwordHash: string;
-  active: boolean;
-  permissionVersion: number;
-}
-
-export interface RoleRecord {
-  id: number;
-  slug: string;
-  name: string;
-  isSystem: boolean;
-  active: boolean;
-}
-
-export interface UserAuthContext {
-  id: number;
-  name: string;
-  email: string;
-  active: boolean;
-  permissionVersion: number;
-  roles: string[];
-  permissions: string[];
-}
-
-export interface RefreshTokenRecord {
-  id: number;
-  userId: number;
-  tokenHash: string;
-  familyId: string;
-  expiresAt: Date;
-  revokedAt: Date | null;
-}
+import type {
+  AuthUserRecord,
+  RefreshTokenRecord,
+  RoleRecord,
+  UserAuthContext,
+} from '../interfaces/auth-records.interface';
 
 export function isUniqueViolationError(error: unknown): boolean {
   if (!error || typeof error !== 'object') {

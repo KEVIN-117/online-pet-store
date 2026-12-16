@@ -1,6 +1,7 @@
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
-import { CatalogProductRecord, ProductsDao } from './dao/products.dao';
+import { ProductsDao } from './dao/products.dao';
+import type { CatalogProductRecord } from './interfaces/catalog-records.interface';
 import { ProductsService } from './products.service';
 
 function makeProduct(

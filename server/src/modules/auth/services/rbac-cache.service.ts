@@ -1,11 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { envs } from '../../../core/config/envs';
-import { AuthDao, UserAuthContext } from '../dao/auth.dao';
-
-interface CacheEntry {
-  context: UserAuthContext;
-  expiresAt: number;
-}
+import { AuthDao } from '../dao/auth.dao';
+import type {
+  RbacCacheEntry,
+  UserAuthContext,
+} from '../interfaces/auth-records.interface';
 
 /**
  * Caché autoritativa de permisos indexada estrictamente por `userId` (`rbac:user:<userId>`).
@@ -14,7 +13,7 @@ interface CacheEntry {
  */
 @Injectable()
 export class RbacCacheService {
-  private readonly store = new Map<string, CacheEntry>();
+  private readonly store = new Map<string, RbacCacheEntry>();
 
   constructor(private readonly authDao: AuthDao) {}
 

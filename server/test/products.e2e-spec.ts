@@ -4,10 +4,8 @@ import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/app.setup';
 import { PrismaService } from '../src/core/prisma/prisma.service';
-import {
-  CatalogProductRecord,
-  ProductsDao,
-} from '../src/modules/products/dao/products.dao';
+import { ProductsDao } from '../src/modules/products/dao/products.dao';
+import type { CatalogProductRecord } from '../src/modules/products/interfaces/catalog-records.interface';
 
 function makeRecord(
   overrides: Partial<CatalogProductRecord> & { id: number },

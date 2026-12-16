@@ -65,6 +65,7 @@ gh run view <run-id> --log-failed
 ### NestJS (server)
 
 - Controllers delgados: validan la entrada, llaman a un servicio de dominio y devuelven la respuesta. La lógica de negocio (precios, stock, cupones, totales) vive en servicios testeables sin HTTP.
+- Separación de contratos y lógica: todas las `interfaces` de un módulo viven en `src/modules/<modulo>/interfaces/*.interface.ts` (y las transversales en `src/core/interfaces/*.interface.ts`), nunca mezcladas al inicio de archivos con lógica de NestJS (`*.service.ts`, `*.dao.ts`, `*.guard.ts`, `*.mapper.ts`). Los tipos inferidos de Zod (`z.infer`) permanecen junto a su schema en `dto/*.dto.ts`.
 - **Los precios y totales se calculan siempre en el server.** Nunca se confía en montos enviados por el cliente.
 - Dinero en enteros (centavos) o decimal exacto; nunca `number` con decimales ni `Float` en Prisma.
 - Descontar stock y crear el pedido en una sola transacción.

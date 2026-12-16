@@ -7,9 +7,9 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import type { AuthenticatedRequest } from '../../../core/interfaces/authenticated-request.interface';
 import { AuthDao } from '../dao/auth.dao';
 import { RbacCacheService } from '../services/rbac-cache.service';
-import { AuthenticatedRequest } from './jwt-auth.guard';
 
 export const REQUIRED_PERMISSIONS_KEY = 'required_permissions';
 

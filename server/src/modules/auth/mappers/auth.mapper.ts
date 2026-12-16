@@ -1,19 +1,9 @@
 import { envs } from '../../../core/config/envs';
-import { UserAuthContext } from '../dao/auth.dao';
-
-export interface AuthUserResponse {
-  id: number;
-  name: string;
-  email: string;
-  roles: string[];
-  permissions: string[];
-}
-
-export interface AuthTokenResponse {
-  accessToken: string;
-  expiresIn: number;
-  user: AuthUserResponse;
-}
+import type { UserAuthContext } from '../interfaces/auth-records.interface';
+import type {
+  AuthTokenResponse,
+  AuthUserResponse,
+} from '../interfaces/auth-responses.interface';
 
 export function mapAuthUser(context: UserAuthContext): AuthUserResponse {
   return {

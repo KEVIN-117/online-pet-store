@@ -1,15 +1,9 @@
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import * as jwt from 'jsonwebtoken';
 import { envs } from '../../../core/config/envs';
+import type { AccessTokenPayload } from '../interfaces/token.interface';
 
 export const JWT_SECRET_TOKEN = 'JWT_SECRET_TOKEN';
-
-export interface AccessTokenPayload {
-  sub: number;
-  permVersion: number;
-  iat: number;
-  exp: number;
-}
 
 @Injectable()
 export class TokenService {

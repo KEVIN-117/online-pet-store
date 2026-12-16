@@ -19,18 +19,12 @@ import { PasswordService } from './domain/password.service';
 import { TokenService } from './domain/token.service';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
-import {
-  AuthTokenResponse,
+import type {
+  AuthSessionResult,
   AuthUserResponse,
-  mapAuthResponse,
-  mapAuthUser,
-} from './mappers/auth.mapper';
+} from './interfaces/auth-responses.interface';
+import { mapAuthResponse, mapAuthUser } from './mappers/auth.mapper';
 import { RbacCacheService } from './services/rbac-cache.service';
-
-export interface AuthSessionResult {
-  body: AuthTokenResponse;
-  refreshToken: string;
-}
 
 @Injectable()
 export class AuthService {

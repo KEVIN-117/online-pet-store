@@ -1,17 +1,7 @@
-export interface BaseRoleDefinition {
-  slug: string;
-  name: string;
-  description: string;
-  isSystem: boolean;
-}
-
-export interface BasePermissionDefinition {
-  key: string;
-  module: string;
-  action: string;
-  scope: 'ui' | 'own' | 'all';
-  description: string;
-}
+import type {
+  BasePermissionDefinition,
+  BaseRoleDefinition,
+} from '../interfaces/rbac-seed.interface';
 
 export const BASE_ROLES: readonly BaseRoleDefinition[] = [
   {

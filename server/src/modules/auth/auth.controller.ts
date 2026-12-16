@@ -14,12 +14,16 @@ import {
 import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import { Response } from 'express';
 import { envs } from '../../core/config/envs';
+import type { AuthenticatedRequest } from '../../core/interfaces/authenticated-request.interface';
 import { ZodValidationPipe } from '../../core/pipes/zod-validation.pipe';
 import { AuthService } from './auth.service';
 import { LoginDto, loginSchema } from './dto/login.dto';
 import { RegisterDto, registerSchema } from './dto/register.dto';
-import { AuthenticatedRequest, JwtAuthGuard } from './guards/jwt-auth.guard';
-import { AuthTokenResponse, AuthUserResponse } from './mappers/auth.mapper';
+import { JwtAuthGuard } from './guards/jwt-auth.guard';
+import type {
+  AuthTokenResponse,
+  AuthUserResponse,
+} from './interfaces/auth-responses.interface';
 
 @Controller('v1/auth')
 export class AuthController {
