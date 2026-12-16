@@ -42,6 +42,23 @@ export interface RefreshTokenRecord {
   revokedAt: Date | null;
 }
 
+export function isUniqueViolationError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') {
+    return false;
+  }
+  const err = error as {
+    sqlState?: unknown;
+    code?: unknown;
+    cause?: { code?: unknown; sqlState?: unknown };
+  };
+  return (
+    err.sqlState === '23505' ||
+    err.code === '23505' ||
+    err.cause?.code === '23505' ||
+    err.cause?.sqlState === '23505'
+  );
+}
+
 function toDate(value: unknown): Date {
   if (value instanceof Date) {
     return value;
@@ -59,6 +76,7 @@ function toNullableDate(value: unknown): Date | null {
 @Injectable()
 export class AuthDao {
   private rbacSeeded = false;
+  private seedInFlight: Promise<void> | null = null;
 
   constructor(private readonly prisma: PrismaService) {}
 
@@ -66,20 +84,47 @@ export class AuthDao {
     if (this.rbacSeeded) {
       return;
     }
+    if (this.seedInFlight) {
+      return this.seedInFlight;
+    }
 
+    this.seedInFlight = this.runBaseRbacSeed()
+      .then(() => {
+        this.rbacSeeded = true;
+      })
+      .finally(() => {
+        this.seedInFlight = null;
+      });
+
+    return this.seedInFlight;
+  }
+
+  private async runBaseRbacSeed(): Promise<void> {
     const existingRoles = await this.prisma.orm.public.Role.all();
     const roleBySlug = new Map(existingRoles.map((r) => [r.slug, r.id]));
 
     for (const roleDef of BASE_ROLES) {
       if (!roleBySlug.has(roleDef.slug)) {
-        const created = await this.prisma.orm.public.Role.create({
-          slug: roleDef.slug,
-          name: roleDef.name,
-          description: roleDef.description,
-          isSystem: roleDef.isSystem,
-          active: true,
-        });
-        roleBySlug.set(created.slug, created.id);
+        try {
+          const created = await this.prisma.orm.public.Role.create({
+            slug: roleDef.slug,
+            name: roleDef.name,
+            description: roleDef.description,
+            isSystem: roleDef.isSystem,
+            active: true,
+          });
+          roleBySlug.set(created.slug, created.id);
+        } catch (error) {
+          if (!isUniqueViolationError(error)) {
+            throw error;
+          }
+          const existing = await this.prisma.orm.public.Role.where({
+            slug: roleDef.slug,
+          }).first();
+          if (existing) {
+            roleBySlug.set(existing.slug, existing.id);
+          }
+        }
       }
     }
 
@@ -88,14 +133,26 @@ export class AuthDao {
 
     for (const permDef of BASE_PERMISSIONS) {
       if (!permByKey.has(permDef.key)) {
-        const created = await this.prisma.orm.public.Permission.create({
-          key: permDef.key,
-          module: permDef.module,
-          action: permDef.action,
-          scope: permDef.scope,
-          description: permDef.description,
-        });
-        permByKey.set(created.key, created.id);
+        try {
+          const created = await this.prisma.orm.public.Permission.create({
+            key: permDef.key,
+            module: permDef.module,
+            action: permDef.action,
+            scope: permDef.scope,
+            description: permDef.description,
+          });
+          permByKey.set(created.key, created.id);
+        } catch (error) {
+          if (!isUniqueViolationError(error)) {
+            throw error;
+          }
+          const existing = await this.prisma.orm.public.Permission.where({
+            key: permDef.key,
+          }).first();
+          if (existing) {
+            permByKey.set(existing.key, existing.id);
+          }
+        }
       }
     }
 
@@ -112,16 +169,21 @@ export class AuthDao {
         if (!permissionId) continue;
         const linkKey = `${roleId}:${permissionId}`;
         if (!linkSet.has(linkKey)) {
-          await this.prisma.orm.public.RolePermission.create({
-            roleId,
-            permissionId,
-          });
-          linkSet.add(linkKey);
+          try {
+            await this.prisma.orm.public.RolePermission.create({
+              roleId,
+              permissionId,
+            });
+            linkSet.add(linkKey);
+          } catch (error) {
+            if (!isUniqueViolationError(error)) {
+              throw error;
+            }
+            linkSet.add(linkKey);
+          }
         }
       }
     }
-
-    this.rbacSeeded = true;
   }
 
   async findRoleBySlug(slug: string): Promise<RoleRecord | null> {
@@ -168,27 +230,29 @@ export class AuthDao {
     passwordHash: string;
     roleId: number;
   }): Promise<AuthUserRecord> {
-    const user = await this.prisma.orm.public.User.create({
-      name: input.name,
-      email: input.email,
-      passwordHash: input.passwordHash,
-      active: true,
-      permissionVersion: 1,
-    });
+    return this.prisma.client.transaction(async (tx) => {
+      const user = await tx.orm.public.User.create({
+        name: input.name,
+        email: input.email,
+        passwordHash: input.passwordHash,
+        active: true,
+        permissionVersion: 1,
+      });
 
-    await this.prisma.orm.public.UserRole.create({
-      userId: user.id,
-      roleId: input.roleId,
-    });
+      await tx.orm.public.UserRole.create({
+        userId: user.id,
+        roleId: input.roleId,
+      });
 
-    return {
-      id: user.id,
-      name: user.name,
-      email: user.email,
-      passwordHash: user.passwordHash,
-      active: user.active,
-      permissionVersion: user.permissionVersion,
-    };
+      return {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        passwordHash: user.passwordHash,
+        active: user.active,
+        permissionVersion: user.permissionVersion,
+      };
+    });
   }
 
   async getUserAuthContext(userId: number): Promise<UserAuthContext | null> {
@@ -272,23 +336,37 @@ export class AuthDao {
     };
   }
 
+  /**
+   * Rota atómicamente un refresh token: marca el anterior como revocado solo si
+   * `revokedAt IS NULL` y crea el reemplazo en la misma transacción.
+   * Devuelve `false` si otro request concurrente ya revocó/rotó el token (reuso/TOCTOU).
+   */
   async rotateRefreshToken(input: {
     oldTokenId: number;
     userId: number;
     newTokenHash: string;
     familyId: string;
     expiresAt: Date;
-  }): Promise<void> {
-    const now = new Date();
-    await this.prisma.orm.public.RefreshToken.where({
-      id: input.oldTokenId,
-    }).update({ revokedAt: now });
+  }): Promise<boolean> {
+    return this.prisma.client.transaction(async (tx) => {
+      const now = new Date();
+      const revoked = await tx.orm.public.RefreshToken.where({
+        id: input.oldTokenId,
+        revokedAt: null,
+      }).update({ revokedAt: now });
 
-    await this.prisma.orm.public.RefreshToken.create({
-      userId: input.userId,
-      tokenHash: input.newTokenHash,
-      familyId: input.familyId,
-      expiresAt: input.expiresAt,
+      if (!revoked) {
+        return false;
+      }
+
+      await tx.orm.public.RefreshToken.create({
+        userId: input.userId,
+        tokenHash: input.newTokenHash,
+        familyId: input.familyId,
+        expiresAt: input.expiresAt,
+      });
+
+      return true;
     });
   }
 
@@ -302,6 +380,7 @@ export class AuthDao {
     if (token && token.userId === userId && !token.revokedAt) {
       await this.prisma.orm.public.RefreshToken.where({
         id: token.id,
+        revokedAt: null,
       }).update({ revokedAt: new Date() });
     }
   }
@@ -315,6 +394,7 @@ export class AuthDao {
       if (!token.revokedAt) {
         await this.prisma.orm.public.RefreshToken.where({
           id: token.id,
+          revokedAt: null,
         }).update({ revokedAt: now });
       }
     }
@@ -329,6 +409,7 @@ export class AuthDao {
       if (!token.revokedAt) {
         await this.prisma.orm.public.RefreshToken.where({
           id: token.id,
+          revokedAt: null,
         }).update({ revokedAt: now });
       }
     }

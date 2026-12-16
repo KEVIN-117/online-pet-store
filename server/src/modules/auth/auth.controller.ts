@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  ForbiddenException,
   Get,
   HttpCode,
   HttpStatus,
@@ -67,6 +68,11 @@ export class AuthController {
     @Req() req: AuthenticatedRequest,
     @Res({ passthrough: true }) res: Response,
   ): Promise<AuthTokenResponse> {
+    const origin = req.headers?.origin;
+    if (origin && !envs.CORS_ALLOWED_ORIGINS.includes(origin)) {
+      throw new ForbiddenException('Origen no permitido.');
+    }
+
     const cookies = req.cookies as Record<string, string> | undefined;
     const rawRefreshToken = cookies?.[envs.REFRESH_TOKEN_COOKIE_NAME];
     const result = await this.authService.refresh(rawRefreshToken);
@@ -110,11 +116,12 @@ export class AuthController {
   }
 
   private clearRefreshCookie(res: Response): void {
-    res.clearCookie(envs.REFRESH_TOKEN_COOKIE_NAME, {
+    res.cookie(envs.REFRESH_TOKEN_COOKIE_NAME, '', {
       httpOnly: true,
       secure: envs.NODE_ENV === 'production',
       sameSite: 'lax',
       path: envs.REFRESH_TOKEN_COOKIE_PATH,
+      maxAge: 0,
     });
   }
 }

@@ -193,7 +193,7 @@ describe('AuthService', () => {
       roles: ['customer'],
       permissions: ['cart:manage:own'],
     });
-    dao.rotateRefreshToken.mockResolvedValueOnce(undefined);
+    dao.rotateRefreshToken.mockResolvedValueOnce(true);
 
     const rotated = await service.refresh(rawToken);
     expect(rotated.body.accessToken).toBeTruthy();
@@ -205,6 +205,31 @@ describe('AuthService', () => {
         familyId: 'fam-1',
       }),
     );
+
+    // Carrera TOCTOU: rotateRefreshToken devuelve false -> revoca toda la familia y 401
+    dao.findRefreshTokenByHash.mockResolvedValueOnce({
+      id: 6,
+      userId: 10,
+      tokenHash,
+      familyId: 'fam-race',
+      expiresAt: new Date(Date.now() + 60_000),
+      revokedAt: null,
+    });
+    dao.getUserAuthContext.mockResolvedValueOnce({
+      id: 10,
+      name: 'Ana',
+      email: 'ana@petshop.local',
+      active: true,
+      permissionVersion: 1,
+      roles: ['customer'],
+      permissions: ['cart:manage:own'],
+    });
+    dao.rotateRefreshToken.mockResolvedValueOnce(false);
+
+    await expect(service.refresh(rawToken)).rejects.toThrow(
+      UnauthorizedException,
+    );
+    expect(dao.revokeRefreshTokenFamily).toHaveBeenCalledWith('fam-race');
 
     // Reuso de token ya revocado
     dao.findRefreshTokenByHash.mockResolvedValueOnce({
@@ -220,6 +245,28 @@ describe('AuthService', () => {
       UnauthorizedException,
     );
     expect(dao.revokeRefreshTokenFamily).toHaveBeenCalledWith('fam-1');
+  });
+
+  it('C2: convierte error de unicidad 23505 en registro concurrente a 422', async () => {
+    dao.findUserByEmail.mockResolvedValueOnce(null);
+    dao.ensureBaseRbacSeed.mockResolvedValueOnce(undefined);
+    dao.findRoleBySlug.mockResolvedValueOnce({
+      id: 1,
+      slug: 'customer',
+      name: 'Cliente',
+      isSystem: true,
+      active: true,
+    });
+    dao.createUserWithRole.mockRejectedValueOnce({ sqlState: '23505' });
+
+    await expect(
+      service.register({
+        name: 'Ana Concurrente',
+        email: 'ana@petshop.local',
+        password: 'Password123!',
+        passwordConfirmation: 'Password123!',
+      }),
+    ).rejects.toThrow(UnprocessableEntityException);
   });
 
   it('C8: logout revoca el refresh_token de la cookie o todos los del usuario si no hay cookie', async () => {

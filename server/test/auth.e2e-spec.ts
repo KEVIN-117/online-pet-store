@@ -143,11 +143,16 @@ function createInMemoryAuthDao() {
         newTokenHash: string;
         familyId: string;
         expiresAt: Date;
-      }) => {
+      }): Promise<boolean> => {
+        let updated = false;
         for (const t of tokens.values()) {
-          if (t.id === input.oldTokenId) {
+          if (t.id === input.oldTokenId && t.revokedAt === null) {
             t.revokedAt = new Date();
+            updated = true;
           }
+        }
+        if (!updated) {
+          return false;
         }
         tokens.set(input.newTokenHash, {
           id: nextTokenId++,
@@ -157,6 +162,7 @@ function createInMemoryAuthDao() {
           expiresAt: input.expiresAt,
           revokedAt: null,
         });
+        return true;
       },
     ),
     revokeRefreshTokenByHash: jest.fn(
@@ -320,9 +326,17 @@ describe('Auth & RBAC (/api/v1/auth) (e2e)', () => {
       .set('Authorization', `Bearer ${accessToken}`)
       .expect(403);
 
-    // C7: refresh rota el token
+    // CSRF Origin check: origen no autorizado en /auth/refresh -> 403
+    await request(app.getHttpServer())
+      .post('/api/v1/auth/refresh')
+      .set('Origin', 'https://evil.example')
+      .set('Cookie', [cookie1])
+      .expect(403);
+
+    // C7: refresh rota el token (con origen permitido)
     const refreshRes = await request(app.getHttpServer())
       .post('/api/v1/auth/refresh')
+      .set('Origin', 'http://localhost:3000')
       .set('Cookie', [cookie1])
       .expect(200);
 
@@ -362,6 +376,7 @@ describe('Auth & RBAC (/api/v1/auth) (e2e)', () => {
     expect(String(logoutRes.headers['set-cookie'])).toContain(
       'refresh_token=;',
     );
+    expect(String(logoutRes.headers['set-cookie'])).toContain('Max-Age=0');
 
     // Después de logout el refresh token ya no sirve -> 401
     await request(app.getHttpServer())

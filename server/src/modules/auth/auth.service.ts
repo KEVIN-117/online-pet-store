@@ -6,7 +6,7 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { envs } from '../../core/config/envs';
-import { AuthDao } from './dao/auth.dao';
+import { AuthDao, isUniqueViolationError } from './dao/auth.dao';
 import {
   DUPLICATE_EMAIL_MESSAGE,
   INVALID_CREDENTIALS_MESSAGE,
@@ -66,12 +66,26 @@ export class AuthService {
     }
 
     const passwordHash = await this.passwordService.hash(dto.password);
-    const createdUser = await this.authDao.createUserWithRole({
-      name: dto.name,
-      email: dto.email,
-      passwordHash,
-      roleId: customerRole.id,
-    });
+    let createdUser: Awaited<ReturnType<AuthDao['createUserWithRole']>>;
+    try {
+      createdUser = await this.authDao.createUserWithRole({
+        name: dto.name,
+        email: dto.email,
+        passwordHash,
+        roleId: customerRole.id,
+      });
+    } catch (error) {
+      if (isUniqueViolationError(error)) {
+        throw new UnprocessableEntityException({
+          statusCode: 422,
+          message: DUPLICATE_EMAIL_MESSAGE,
+          errors: {
+            email: [DUPLICATE_EMAIL_MESSAGE],
+          },
+        });
+      }
+      throw error;
+    }
 
     this.rbacCache.invalidateUser(createdUser.id);
     const context = await this.rbacCache.getUserAuthContext(createdUser.id);
@@ -151,13 +165,21 @@ export class AuthService {
     const nextHash = hashRefreshToken(nextRawToken);
     const nextExpiresAt = new Date(Date.now() + envs.REFRESH_TOKEN_TTL_MS);
 
-    await this.authDao.rotateRefreshToken({
+    const rotated = await this.authDao.rotateRefreshToken({
       oldTokenId: stored.id,
       userId: stored.userId,
       newTokenHash: nextHash,
       familyId: stored.familyId,
       expiresAt: nextExpiresAt,
     });
+
+    if (!rotated) {
+      await this.authDao.revokeRefreshTokenFamily(stored.familyId);
+      this.logger.warn(
+        `Posible reuso concurrente de refresh_token detectado para familyId=${stored.familyId}`,
+      );
+      throw new UnauthorizedException('Sesión revocada por seguridad.');
+    }
 
     const accessToken = this.tokenService.signAccessToken({
       sub: context.id,

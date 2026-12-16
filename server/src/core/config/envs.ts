@@ -21,6 +21,7 @@ export interface IEnvs {
   ARGON2_MEMORY_COST: number;
   ARGON2_TIME_COST: number;
   ARGON2_PARALLELISM: number;
+  CORS_ALLOWED_ORIGINS: string[];
 }
 
 const ENV_ALIASES: Record<string, AppEnvironment> = {
@@ -85,6 +86,15 @@ const baseEnvsSchema = z.object({
   ARGON2_MEMORY_COST: z.coerce.number().int().min(1024).default(19_456),
   ARGON2_TIME_COST: z.coerce.number().int().min(1).default(2),
   ARGON2_PARALLELISM: z.coerce.number().int().min(1).default(1),
+  CORS_ALLOWED_ORIGINS: z
+    .string()
+    .default('http://localhost:3000,http://localhost:3001')
+    .transform((raw) =>
+      raw
+        .split(',')
+        .map((item) => item.trim())
+        .filter((item) => item.length > 0),
+    ),
 });
 
 export function parseEnvs(rawEnv: Record<string, string | undefined>): IEnvs {

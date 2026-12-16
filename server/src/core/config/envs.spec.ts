@@ -27,6 +27,7 @@ describe('envs (multi-environment configuration)', () => {
       ARGON2_MEMORY_COST: '32768',
       ARGON2_TIME_COST: '3',
       ARGON2_PARALLELISM: '2',
+      CORS_ALLOWED_ORIGINS: 'https://petshop.app, https://admin.petshop.app',
     });
 
     expect(config).toEqual({
@@ -45,6 +46,10 @@ describe('envs (multi-environment configuration)', () => {
       ARGON2_MEMORY_COST: 32768,
       ARGON2_TIME_COST: 3,
       ARGON2_PARALLELISM: 2,
+      CORS_ALLOWED_ORIGINS: [
+        'https://petshop.app',
+        'https://admin.petshop.app',
+      ],
     });
   });
 
