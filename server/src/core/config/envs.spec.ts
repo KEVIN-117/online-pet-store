@@ -1,0 +1,99 @@
+import { normalizeNodeEnv, parseEnvs } from './envs';
+
+describe('envs (multi-environment configuration)', () => {
+  it('normaliza alias de NODE_ENV (dev, test, prod)', () => {
+    expect(normalizeNodeEnv(undefined)).toBe('development');
+    expect(normalizeNodeEnv('dev')).toBe('development');
+    expect(normalizeNodeEnv('TEST')).toBe('test');
+    expect(normalizeNodeEnv('prod')).toBe('production');
+    expect(normalizeNodeEnv('production')).toBe('production');
+    expect(() => normalizeNodeEnv('staging')).toThrow(/Invalid NODE_ENV/);
+  });
+
+  it('parsea variables de auth y RBAC desde env para desarrollo', () => {
+    const config = parseEnvs({
+      NODE_ENV: 'dev',
+      PORT: '4000',
+      DATABASE_URL: 'postgresql://user:pass@localhost:5432/pet_store',
+      TOKEN_SECRET: 'dev-secret',
+      ACCESS_TOKEN_TTL_SECONDS: '1200',
+      REFRESH_TOKEN_TTL_MS: '86400000',
+      REFRESH_TOKEN_COOKIE_NAME: 'ps_refresh',
+      REFRESH_TOKEN_COOKIE_PATH: '/api/v1/auth',
+      DEFAULT_USER_ROLE_SLUG: 'member',
+      RBAC_CACHE_TTL_MS: '30000',
+      AUTH_THROTTLE_TTL_MS: '30000',
+      AUTH_THROTTLE_LIMIT: '10',
+      ARGON2_MEMORY_COST: '32768',
+      ARGON2_TIME_COST: '3',
+      ARGON2_PARALLELISM: '2',
+      CORS_ALLOWED_ORIGINS: 'https://petshop.app, https://admin.petshop.app',
+    });
+
+    expect(config).toEqual({
+      NODE_ENV: 'development',
+      PORT: '4000',
+      DATABASE_URL: 'postgresql://user:pass@localhost:5432/pet_store',
+      TOKEN_SECRET: 'dev-secret',
+      ACCESS_TOKEN_TTL_SECONDS: 1200,
+      REFRESH_TOKEN_TTL_MS: 86400000,
+      REFRESH_TOKEN_COOKIE_NAME: 'ps_refresh',
+      REFRESH_TOKEN_COOKIE_PATH: '/api/v1/auth',
+      DEFAULT_USER_ROLE_SLUG: 'member',
+      RBAC_CACHE_TTL_MS: 30000,
+      AUTH_THROTTLE_TTL_MS: 30000,
+      AUTH_THROTTLE_LIMIT: 10,
+      ARGON2_MEMORY_COST: 32768,
+      ARGON2_TIME_COST: 3,
+      ARGON2_PARALLELISM: 2,
+      CORS_ALLOWED_ORIGINS: [
+        'https://petshop.app',
+        'https://admin.petshop.app',
+      ],
+    });
+  });
+
+  it('en ambiente test permite defaults seguros sin DATABASE_URL', () => {
+    const config = parseEnvs({ NODE_ENV: 'test' });
+    expect(config.NODE_ENV).toBe('test');
+    expect(config.ACCESS_TOKEN_TTL_SECONDS).toBe(900);
+    expect(config.REFRESH_TOKEN_TTL_MS).toBe(604_800_000);
+    expect(config.REFRESH_TOKEN_COOKIE_NAME).toBe('refresh_token');
+    expect(config.REFRESH_TOKEN_COOKIE_PATH).toBe('/api/v1/auth');
+    expect(config.DEFAULT_USER_ROLE_SLUG).toBe('customer');
+  });
+
+  it('en producción exige DATABASE_URL y TOKEN_SECRET de al menos 32 caracteres', () => {
+    expect(() =>
+      parseEnvs({
+        NODE_ENV: 'prod',
+        DATABASE_URL: 'postgresql://u:p@host:5432/db',
+        TOKEN_SECRET: 'short-secret',
+      }),
+    ).toThrow(/TOKEN_SECRET must be at least 32 characters/);
+
+    expect(() =>
+      parseEnvs({
+        NODE_ENV: 'production',
+        DATABASE_URL: '',
+        TOKEN_SECRET: 'a-very-secure-production-secret-32-chars!!',
+      }),
+    ).toThrow(/DATABASE_URL is required in production/);
+
+    expect(() =>
+      parseEnvs({
+        NODE_ENV: 'prod',
+        DATABASE_URL: 'postgresql://u:p@host:5432/db',
+        TOKEN_SECRET: 'a-very-secure-production-secret-32-chars!!',
+        ARGON2_MEMORY_COST: '4096',
+      }),
+    ).toThrow(/Argon2id in production requires/);
+
+    const validProd = parseEnvs({
+      NODE_ENV: 'prod',
+      DATABASE_URL: 'postgresql://u:p@host:5432/db',
+      TOKEN_SECRET: 'a-very-secure-production-secret-32-chars!!',
+    });
+    expect(validProd.NODE_ENV).toBe('production');
+  });
+});

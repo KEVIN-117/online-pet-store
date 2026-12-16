@@ -73,3 +73,74 @@ model ProductImage {
   createdAt DateTime           @default(now()) @onCreate(now())
   updatedAt temporal.UpdatedAt
 }
+
+model User {
+  id                Int                @id @default(autoincrement())
+  name              String
+  email             String             @unique
+  passwordHash      String
+  active            Boolean            @default(true)
+  permissionVersion Int                @default(1)
+  userRoles         UserRole[]
+  refreshTokens     RefreshToken[]
+  createdAt         DateTime           @default(now()) @onCreate(now())
+  updatedAt         temporal.UpdatedAt
+}
+
+model Role {
+  id              Int                @id @default(autoincrement())
+  slug            String             @unique
+  name            String
+  description     String?
+  isSystem        Boolean            @default(false)
+  active          Boolean            @default(true)
+  userRoles       UserRole[]
+  rolePermissions RolePermission[]
+  createdAt       DateTime           @default(now()) @onCreate(now())
+  updatedAt       temporal.UpdatedAt
+}
+
+model Permission {
+  id              Int                @id @default(autoincrement())
+  key             String             @unique
+  module          String
+  action          String
+  scope           String
+  description     String?
+  rolePermissions RolePermission[]
+  createdAt       DateTime           @default(now()) @onCreate(now())
+  updatedAt       temporal.UpdatedAt
+}
+
+model UserRole {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  roleId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role      Role     @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now()) @onCreate(now())
+
+  @@unique([userId, roleId])
+}
+
+model RolePermission {
+  id           Int        @id @default(autoincrement())
+  roleId       Int
+  permissionId Int
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+  createdAt    DateTime   @default(now()) @onCreate(now())
+
+  @@unique([roleId, permissionId])
+}
+
+model RefreshToken {
+  id        Int       @id @default(autoincrement())
+  userId    Int
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  familyId  String
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now()) @onCreate(now())
+}

@@ -1,0 +1,65 @@
+import {
+  CanActivate,
+  ExecutionContext,
+  ForbiddenException,
+  Injectable,
+  SetMetadata,
+  UnauthorizedException,
+} from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
+import { AuthDao } from '../dao/auth.dao';
+import { RbacCacheService } from '../services/rbac-cache.service';
+import { AuthenticatedRequest } from './jwt-auth.guard';
+
+export const REQUIRED_PERMISSIONS_KEY = 'required_permissions';
+
+export const RequirePermissions = (...permissions: string[]) =>
+  SetMetadata(REQUIRED_PERMISSIONS_KEY, permissions);
+
+@Injectable()
+export class PermissionsGuard implements CanActivate {
+  constructor(
+    private readonly reflector: Reflector,
+    private readonly rbacCache: RbacCacheService,
+    private readonly authDao: AuthDao,
+  ) {}
+
+  async canActivate(context: ExecutionContext): Promise<boolean> {
+    const required = this.reflector.getAllAndOverride<string[]>(
+      REQUIRED_PERMISSIONS_KEY,
+      [context.getHandler(), context.getClass()],
+    );
+
+    if (!required || required.length === 0) {
+      return true;
+    }
+
+    const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
+    const auth = request.auth;
+    if (!auth) {
+      throw new UnauthorizedException('Sesión requerida.');
+    }
+
+    const userContext = await this.rbacCache.getUserAuthContext(auth.userId);
+    if (!userContext) {
+      throw new UnauthorizedException('Sesión inválida.');
+    }
+
+    if (!userContext.active) {
+      await this.authDao.revokeAllUserRefreshTokens(auth.userId);
+      this.rbacCache.invalidateUser(auth.userId);
+      throw new UnauthorizedException('La cuenta se encuentra desactivada.');
+    }
+
+    const userPermissions = new Set(userContext.permissions);
+    const hasAllRequired = required.every((perm) => userPermissions.has(perm));
+
+    if (!hasAllRequired) {
+      throw new ForbiddenException(
+        'No tienes permisos para realizar esta acción.',
+      );
+    }
+
+    return true;
+  }
+}
