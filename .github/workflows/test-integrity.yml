@@ -1,0 +1,103 @@
+name: Test integrity
+
+# Busca en el diff del PR señales de tests debilitados para "pasar": tests borrados o saltados,
+# menos aserciones, aserciones que siempre pasan, configuración de test/lint/CI relajada y
+# supresiones (any, @ts-ignore). No corre tests: solo lee el diff.
+#
+# Falla si hay alertas. Si cada alerta está justificada en el PR, un mantenedor agrega la
+# etiqueta `integrity:reviewed` y el job reporta las alertas sin fallar.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-integrity-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test-integrity:
+    name: Test integrity
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out the PR head
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+
+      # El chequeo usa los scripts de la rama base, así un PR no puede relajar su propio chequeo.
+      - name: Check out the base branch checker
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.base_ref }}
+          path: base-checker
+          sparse-checkout: scripts/verify
+
+      - name: Pick the checker
+        run: |
+          if [ -f base-checker/scripts/verify/test-integrity.sh ]; then
+            cp -r base-checker/scripts/verify "$RUNNER_TEMP/verify"
+          else
+            # Solo hasta que el chequeo exista en la rama base (el PR que lo introduce).
+            echo "::notice title=Test integrity::La rama base todavía no tiene scripts/verify; se usa el del PR."
+            cp -r scripts/verify "$RUNNER_TEMP/verify"
+          fi
+          # Fuera del árbol de trabajo, para que no aparezca como archivo nuevo en el diff.
+          rm -rf base-checker
+
+      - name: Check server and client
+        env:
+          BASE_REF: origin/${{ github.base_ref }}
+          REVIEWED: ${{ contains(github.event.pull_request.labels.*.name, 'integrity:reviewed') }}
+        run: |
+          set +e
+          status=0
+          {
+            echo "## Integridad de tests"
+            echo
+          } >>"$GITHUB_STEP_SUMMARY"
+          for area in server client; do
+            out="$(bash "$RUNNER_TEMP/verify/test-integrity.sh" "$area" "$BASE_REF" 2>&1)"
+            code=$?
+            echo "$out"
+            {
+              echo "### $area"
+              echo
+              echo '```'
+              echo "$out"
+              echo '```'
+              echo
+            } >>"$GITHUB_STEP_SUMMARY"
+            if [ "$code" -eq 64 ]; then
+              echo "::error title=Test integrity::No se pudo correr el chequeo de $area (exit 64)."
+              status=1
+              continue
+            fi
+            # Anotaciones en el diff del PR: "ALERTA  archivo[:línea]  mensaje"
+            level=error
+            [ "$REVIEWED" = "true" ] && level=warning
+            while IFS= read -r line; do
+              loc="$(awk '{print $2}' <<<"$line")"
+              msg="$(sed -E 's/^ALERTA[[:space:]]+[^[:space:]]+[[:space:]]+//' <<<"$line")"
+              if [[ "$loc" =~ ^(.+):([0-9]+)$ ]]; then
+                echo "::$level file=${BASH_REMATCH[1]},line=${BASH_REMATCH[2]},title=Test integrity::$msg"
+              else
+                echo "::$level file=${loc%%:*},title=Test integrity::$msg"
+              fi
+            done < <(grep '^ALERTA' <<<"$out")
+            [ "$code" -eq 1 ] && status=1
+          done
+          if [ "$status" -ne 0 ]; then
+            if [ "$REVIEWED" = "true" ]; then
+              echo "::warning title=Test integrity::Hay alertas, pero el PR tiene la etiqueta integrity:reviewed."
+              echo "> Alertas aceptadas con la etiqueta \`integrity:reviewed\`." >>"$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            echo "> Corrige cada alerta o justifícala en el PR y agrega la etiqueta \`integrity:reviewed\`." >>"$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi

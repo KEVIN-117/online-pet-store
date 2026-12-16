@@ -1,5 +1,5 @@
 import { mapProductToDetail, mapProductToSummary } from './products.mapper';
-import type { CatalogProductRecord } from '../dao/products.dao';
+import type { CatalogProductRecord } from '../interfaces/catalog-records.interface';
 
 describe('mapProductToSummary', () => {
   it('mapea un registro del DAO al contrato ProductSummary con precio mínimo, descuento e imagen principal', () => {

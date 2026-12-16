@@ -8,25 +8,22 @@ import {
   assertValidCentAmount,
   calculateDiscountPercent,
 } from './domain/catalog.domain';
-import { CatalogProductRecord, ProductsDao } from './dao/products.dao';
+import { ProductsDao } from './dao/products.dao';
 import type { ListProductsQueryDto } from './dto/list-products.dto';
+import type {
+  CatalogProductRecord,
+  CreateProductVariantInput,
+} from './interfaces/catalog-records.interface';
+import type {
+  PaginatedProductsResponseDto,
+  ProductDetailResponseDto,
+  ProductSummaryDto,
+} from './interfaces/product-responses.interface';
 import {
   mapCatalogPage,
   mapProductToDetail,
   mapProductToSummary,
-  PaginatedProductsResponseDto,
-  ProductDetailResponseDto,
-  ProductSummaryDto,
 } from './mappers/products.mapper';
-
-export interface CreateProductVariantInput {
-  productId: number;
-  presentation: string;
-  sku: string;
-  price: number;
-  previousPrice?: number | null;
-  stock?: number;
-}
 
 function isUniqueConstraintError(error: unknown): boolean {
   if (!error || typeof error !== 'object') {

@@ -40,5 +40,14 @@
         ]
       }
     ]
+  },
+  "verify-integrity-on-stop": {
+    "Stop": [
+      {
+        "type": "command",
+        "command": "./hooks/verify-integrity-on-stop.sh",
+        "timeout": 30
+      }
+    ]
   }
 }
