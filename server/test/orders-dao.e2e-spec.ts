@@ -114,12 +114,50 @@ describeWithDb('OrderDao contra PostgreSQL (e2e)', () => {
     return items.length;
   }
 
-  async function waitForBackendWaitingOnLock(): Promise<void> {
-    const deadline = Date.now() + 10_000;
+  async function lockVariantRow(
+    variantId: number,
+    nextStock: number,
+  ): Promise<{ pid: number; release: () => void; done: Promise<number> }> {
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let markLocked: (pid: number) => void = () => undefined;
+    const locked = new Promise<number>((resolve) => {
+      markLocked = resolve;
+    });
+
+    const done = prisma.client.transaction(async (tx) => {
+      const pidRows = await tx.query(
+        tx.raw.sql`SELECT pg_backend_pid()::int AS pid`
+          .returnsRow({ pid: { codecId: 'pg/int4@1', nullable: false } })
+          .build(),
+      );
+      const pid = pidRows[0]?.pid;
+      if (!pid) {
+        throw new Error('No se pudo obtener pg_backend_pid() del bloqueador');
+      }
+      await tx.orm.public.ProductVariant.where({ id: variantId }).update({
+        stock: nextStock,
+      });
+      markLocked(pid);
+      await gate;
+      return pid;
+    });
+
+    const pid = await Promise.race([locked, done]);
+    return { pid, release, done };
+  }
+
+  async function waitForBackendBlockedBy(
+    blockerPid: number,
+    timeoutMs = 10_000,
+  ): Promise<void> {
+    const deadline = Date.now() + timeoutMs;
     while (Date.now() < deadline) {
       const rows = await prisma.client.query(
         prisma.client.raw
-          .sql`SELECT count(*)::int AS waiting FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = ${'Lock'} AND pid <> pg_backend_pid()`
+          .sql`SELECT count(*)::int AS waiting FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = ${'Lock'} AND ${blockerPid} = ANY(pg_blocking_pids(pid))`
           .returnsRow({ waiting: { codecId: 'pg/int4@1', nullable: false } })
           .build(),
       );
@@ -128,7 +166,9 @@ describeWithDb('OrderDao contra PostgreSQL (e2e)', () => {
       }
       await new Promise((resolve) => setTimeout(resolve, 50));
     }
-    throw new Error('Ningún backend quedó esperando un lock en 10 s');
+    throw new Error(
+      `Ningún backend quedó bloqueado por pid=${blockerPid} en ${timeoutMs} ms`,
+    );
   }
 
   beforeAll(async () => {
@@ -349,35 +389,20 @@ describeWithDb('OrderDao contra PostgreSQL (e2e)', () => {
       quantity: 2,
     });
 
-    let release: () => void = () => undefined;
-    const gate = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    let markLocked: () => void = () => undefined;
-    const locked = new Promise<void>((resolve) => {
-      markLocked = resolve;
-    });
-
     // Segunda conexión: baja el stock de B y retiene el lock de fila hasta soltarla.
-    const blocker = prisma.client.transaction(async (tx) => {
-      await tx.orm.public.ProductVariant.where({ id: variantB }).update({
-        stock: 1,
-      });
-      markLocked();
-      await gate;
-    });
-    await Promise.race([locked, blocker]);
+    const blocker = await lockVariantRow(variantB, 1);
 
     const checkout = orderDao.createOrderFromCart(checkoutInput(userId)).then(
       (value) => ({ ok: true as const, value }),
       (error: unknown) => ({ ok: false as const, error }),
     );
     try {
-      await waitForBackendWaitingOnLock();
+      await waitForBackendBlockedBy(blocker.pid);
     } finally {
-      release();
+      blocker.release();
+      await Promise.allSettled([blocker.done, checkout]);
     }
-    await blocker;
+    await blocker.done;
     const settled = await checkout;
     if (settled.ok === false) {
       throw settled.error;
@@ -400,6 +425,82 @@ describeWithDb('OrderDao contra PostgreSQL (e2e)', () => {
     expect(await prisma.orm.public.Order.where({ userId }).all()).toHaveLength(
       0,
     );
+  });
+
+  it('SRV-014: waitForBackendBlockedBy ignora locks no relacionados y espera solo al bloqueador del test', async () => {
+    const variantOther = await createVariant(10);
+    const variantA = await createVariant(5);
+    const variantB = await createVariant(3);
+    const userId = await createUser();
+    await fillCart(userId, variantA, 1);
+    const cart = await prisma.orm.public.Cart.where({ userId }).first();
+    if (!cart) {
+      throw new Error('carrito no creado');
+    }
+    await prisma.orm.public.CartItem.create({
+      cartId: cart.id,
+      variantId: variantB,
+      quantity: 2,
+    });
+
+    // 1) Bloqueo ajeno en otra fila para simular una suite paralela en la misma BD.
+    const otherBlocker = await lockVariantRow(variantOther, 9);
+    let otherWaiter: Promise<unknown> | undefined;
+    let blocker: Awaited<ReturnType<typeof lockVariantRow>> | undefined;
+    let checkout:
+      | Promise<
+          | {
+              ok: true;
+              value: Awaited<ReturnType<OrderDao['createOrderFromCart']>>;
+            }
+          | { ok: false; error: unknown }
+        >
+      | undefined;
+
+    try {
+      otherWaiter = prisma.client.transaction(async (tx) => {
+        await tx.orm.public.ProductVariant.where({ id: variantOther }).update({
+          stock: 8,
+        });
+      });
+      // Confirmamos que efectivamente hay un backend ajeno esperando un lock.
+      await waitForBackendBlockedBy(otherBlocker.pid);
+
+      // 2) Bloqueador real del test sobre variantB.
+      blocker = await lockVariantRow(variantB, 1);
+
+      // Con solo el lock ajeno activo, waitForBackendBlockedBy(blocker.pid) NO debe dar falso positivo.
+      await expect(waitForBackendBlockedBy(blocker.pid, 250)).rejects.toThrow(
+        new RegExp(`bloqueado por pid=${blocker.pid}`),
+      );
+
+      // 3) Ahora lanzamos el checkout y esperamos solo al bloqueo provocado por blocker.pid.
+      checkout = orderDao.createOrderFromCart(checkoutInput(userId)).then(
+        (value) => ({ ok: true as const, value }),
+        (error: unknown) => ({ ok: false as const, error }),
+      );
+      await waitForBackendBlockedBy(blocker.pid);
+    } finally {
+      blocker?.release();
+      otherBlocker.release();
+      await Promise.allSettled(
+        [blocker?.done, otherBlocker.done, otherWaiter, checkout].filter(
+          (p): p is Promise<unknown> => p !== undefined,
+        ),
+      );
+    }
+
+    if (!checkout) {
+      throw new Error('checkout no fue iniciado');
+    }
+    const settled = await checkout;
+    if (settled.ok === false) {
+      throw settled.error;
+    }
+    expect(settled.value.status).toBe('insufficient_stock');
+    expect(await stockOf(variantA)).toBe(5);
+    expect(await stockOf(variantB)).toBe(1);
+    expect(await cartItemCount(userId)).toBe(2);
   });
 
   it('C6 concurrente: misma clave y mismo usuario producen un solo pedido, el mismo id y stock descontado una vez', async () => {
