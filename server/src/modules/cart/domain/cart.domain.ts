@@ -5,8 +5,14 @@ import type {
   CartTotalsResult,
 } from '../interfaces/cart-records.interface';
 
+const CART_SESSION_ID_REGEX = /^cs_[a-f0-9]{32}$/;
+
 export function generateCartSessionId(): string {
   return `cs_${randomBytes(16).toString('hex')}`;
+}
+
+export function isValidCartSessionId(value: string): boolean {
+  return CART_SESSION_ID_REGEX.test(value);
 }
 
 export function calculateCartTotals(

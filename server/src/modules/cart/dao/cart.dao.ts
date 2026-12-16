@@ -3,6 +3,7 @@ import { PrismaService } from '../../../core/prisma/prisma.service';
 import { isUniqueViolationError } from '../../auth/dao/auth.dao';
 import type { CartOwner } from '../interfaces/cart-owner.interface';
 import type {
+  AddCartItemOutcome,
   CartItemRecord,
   CartRecord,
   CartVariantRecord,
@@ -124,45 +125,83 @@ export class CartDao {
     };
   }
 
-  async upsertCartItemQuantity(
+  /**
+   * Valida stock y suma `deltaQuantity` a la línea `(cartId, variantId)` de forma
+   * atómica en una transacción, evitando lost updates y TOCTOU ante llamadas concurrentes.
+   */
+  async addItemQuantity(
     cartId: number,
     variantId: number,
-    quantity: number,
-  ): Promise<void> {
-    const existing = await this.prisma.orm.public.CartItem.where({
-      cartId,
-      variantId,
-    }).first();
-
-    if (existing) {
-      await this.prisma.orm.public.CartItem.where({ id: existing.id }).update({
-        quantity,
-      });
-      return;
-    }
-
-    try {
-      await this.prisma.orm.public.CartItem.create({
-        cartId,
-        variantId,
-        quantity,
-      });
-    } catch (error) {
-      if (!isUniqueViolationError(error)) {
-        throw error;
+    deltaQuantity: number,
+  ): Promise<AddCartItemOutcome> {
+    return this.prisma.client.transaction(async (tx) => {
+      const variant = await tx.orm.public.ProductVariant.where({
+        id: variantId,
+      }).first();
+      if (!variant) {
+        return { status: 'not_found' };
       }
-      const concurrent = await this.prisma.orm.public.CartItem.where({
+
+      const product = await tx.orm.public.Product.where({
+        id: variant.productId,
+      }).first();
+      if (!product || !product.active) {
+        return { status: 'not_found' };
+      }
+
+      const existing = await tx.orm.public.CartItem.where({
         cartId,
         variantId,
       }).first();
-      if (concurrent) {
-        await this.prisma.orm.public.CartItem.where({
-          id: concurrent.id,
-        }).update({ quantity });
-        return;
+
+      const nextQuantity = (existing?.quantity ?? 0) + deltaQuantity;
+      if (nextQuantity > variant.stock) {
+        return {
+          status: 'stock_exceeded',
+          requested: nextQuantity,
+          available: variant.stock,
+        };
       }
-      throw error;
-    }
+
+      if (existing) {
+        await tx.orm.public.CartItem.where({ id: existing.id }).update({
+          quantity: nextQuantity,
+        });
+        return { status: 'ok' };
+      }
+
+      try {
+        await tx.orm.public.CartItem.create({
+          cartId,
+          variantId,
+          quantity: nextQuantity,
+        });
+        return { status: 'ok' };
+      } catch (error) {
+        if (!isUniqueViolationError(error)) {
+          throw error;
+        }
+        const concurrent = await tx.orm.public.CartItem.where({
+          cartId,
+          variantId,
+        }).first();
+        if (!concurrent) {
+          throw error;
+        }
+        const mergedQuantity = concurrent.quantity + deltaQuantity;
+        if (mergedQuantity > variant.stock) {
+          return {
+            status: 'stock_exceeded',
+            requested: mergedQuantity,
+            available: variant.stock,
+          };
+        }
+        await tx.orm.public.CartItem.where({ id: concurrent.id }).update({
+          quantity: mergedQuantity,
+        });
+        return { status: 'ok' };
+      }
+    });
   }
 
   async updateCartItemQuantity(
@@ -196,51 +235,23 @@ export class CartDao {
       };
     }
 
-    const [variants, products, images] = await Promise.all([
-      this.prisma.orm.public.ProductVariant.all(),
-      this.prisma.orm.public.Product.all(),
-      this.prisma.orm.public.ProductImage.all(),
-    ]);
-
-    const variantById = new Map(variants.map((v) => [v.id, v]));
-    const productById = new Map(products.map((p) => [p.id, p]));
-    const primaryImageByProductId = new Map<number, string>();
-
-    const sortedImages = [...images].sort(
-      (a, b) => a.position - b.position || a.id - b.id,
+    const sortedRawItems = [...rawItems].sort((a, b) => a.id - b.id);
+    const hydratedVariants = await Promise.all(
+      sortedRawItems.map((item) => this.findVariantById(item.variantId)),
     );
-    for (const img of sortedImages) {
-      if (!primaryImageByProductId.has(img.productId)) {
-        primaryImageByProductId.set(img.productId, img.url);
-      }
-    }
 
     const hydratedItems: CartItemRecord[] = [];
-    const sortedRawItems = [...rawItems].sort((a, b) => a.id - b.id);
-
-    for (const item of sortedRawItems) {
-      const variant = variantById.get(item.variantId);
+    for (let i = 0; i < sortedRawItems.length; i++) {
+      const item = sortedRawItems[i];
+      const variant = hydratedVariants[i];
       if (!variant) continue;
-      const product = productById.get(variant.productId);
-      if (!product) continue;
 
       hydratedItems.push({
         id: item.id,
         cartId: item.cartId,
         variantId: item.variantId,
         quantity: item.quantity,
-        variant: {
-          id: variant.id,
-          productId: product.id,
-          productName: product.name,
-          productSlug: product.slug,
-          productActive: product.active,
-          presentation: variant.presentation,
-          sku: variant.sku,
-          price: variant.price,
-          stock: variant.stock,
-          imageUrl: primaryImageByProductId.get(product.id) ?? null,
-        },
+        variant,
       });
     }
 

@@ -8,7 +8,10 @@ import {
 import { Reflector } from '@nestjs/core';
 import { envs } from '../../../core/config/envs';
 import { TokenService } from '../../auth/domain/token.service';
-import { generateCartSessionId } from '../domain/cart.domain';
+import {
+  generateCartSessionId,
+  isValidCartSessionId,
+} from '../domain/cart.domain';
 import type { CartRequest } from '../interfaces/cart-owner.interface';
 
 export const REQUIRE_CART_OWNER_KEY = 'require_cart_owner';
@@ -50,8 +53,14 @@ export class CartOwnerGuard implements CanActivate {
     const cookies = request.cookies as Record<string, string> | undefined;
     const cookieSession = cookies?.[envs.CART_SESSION_COOKIE_NAME];
 
-    const sessionId = (rawHeaderSession ?? cookieSession ?? '').trim();
+    const normalizedHeader = rawHeaderSession?.trim() ?? '';
+    const normalizedCookie = cookieSession?.trim() ?? '';
+    const sessionId = normalizedHeader || normalizedCookie;
+
     if (sessionId.length > 0) {
+      if (!isValidCartSessionId(sessionId)) {
+        throw new UnauthorizedException('Sesión de carrito inválida.');
+      }
       request.cartOwner = { type: 'guest', sessionId, isNewSession: false };
       return true;
     }

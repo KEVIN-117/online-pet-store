@@ -49,7 +49,7 @@ describe('CartService', () => {
       getOrCreateCart: jest.fn(),
       findVariantById: jest.fn(),
       findCartItemById: jest.fn(),
-      upsertCartItemQuantity: jest.fn(),
+      addItemQuantity: jest.fn(),
       updateCartItemQuantity: jest.fn(),
       deleteCartItem: jest.fn(),
     } as unknown as jest.Mocked<CartDao>;
@@ -70,7 +70,7 @@ describe('CartService', () => {
     expect(res.coupon).toBeNull();
   });
 
-  it('C1: suma cantidades cuando se agrega una variante ya presente (1 + 2 = 3)', async () => {
+  it('C1: delega incremento atómico cuando se agrega una variante ya presente (1 + 2 = 3)', async () => {
     const variant = makeVariant({ id: 25, price: 2000, stock: 5 });
     const existingCart = makeCart({
       items: [{ id: 7, cartId: 1, variantId: 25, quantity: 1, variant }],
@@ -79,9 +79,8 @@ describe('CartService', () => {
       items: [{ id: 7, cartId: 1, variantId: 25, quantity: 3, variant }],
     });
 
-    dao.findVariantById.mockResolvedValueOnce(variant);
     dao.getOrCreateCart.mockResolvedValueOnce(existingCart);
-    dao.upsertCartItemQuantity.mockResolvedValueOnce(undefined);
+    dao.addItemQuantity.mockResolvedValueOnce({ status: 'ok' });
     dao.findCartByOwner.mockResolvedValueOnce(updatedCart);
 
     const res = await service.addItem(userOwner, {
@@ -89,7 +88,7 @@ describe('CartService', () => {
       quantity: 2,
     });
 
-    expect(dao.upsertCartItemQuantity).toHaveBeenCalledWith(1, 25, 3);
+    expect(dao.addItemQuantity).toHaveBeenCalledWith(1, 25, 2);
     expect(res.items).toHaveLength(1);
     expect(res.items[0].quantity).toBe(3);
     expect(res.items[0].lineTotal).toBe(6000);
@@ -97,14 +96,54 @@ describe('CartService', () => {
     expect(res.total).toBe(6000);
   });
 
-  it('C2: responde 422 cuando la cantidad solicitada supera el stock disponible (stock 5, pide 6)', async () => {
-    const variant = makeVariant({ id: 25, stock: 5 });
-    dao.findVariantById.mockResolvedValueOnce(variant);
+  it('C2: responde 422 con errors.quantity en addItem y updateItem cuando se supera el stock', async () => {
     dao.getOrCreateCart.mockResolvedValueOnce(makeCart({ items: [] }));
+    dao.addItemQuantity.mockResolvedValueOnce({
+      status: 'stock_exceeded',
+      requested: 6,
+      available: 5,
+    });
 
-    await expect(
-      service.addItem(userOwner, { variantId: 25, quantity: 6 }),
-    ).rejects.toThrow(UnprocessableEntityException);
+    try {
+      await service.addItem(userOwner, { variantId: 25, quantity: 6 });
+      fail('Debe lanzar UnprocessableEntityException');
+    } catch (err) {
+      expect(err).toBeInstanceOf(UnprocessableEntityException);
+      const body = (err as UnprocessableEntityException).getResponse() as {
+        statusCode: number;
+        errors: Record<string, string[]>;
+      };
+      expect(body.statusCode).toBe(422);
+      expect(body.errors.quantity).toBeDefined();
+    }
+
+    const variant = makeVariant({ id: 25, stock: 5 });
+    dao.findCartByOwner.mockResolvedValueOnce(
+      makeCart({
+        id: 1,
+        items: [{ id: 7, cartId: 1, variantId: 25, quantity: 2, variant }],
+      }),
+    );
+    dao.findCartItemById.mockResolvedValueOnce({
+      id: 7,
+      cartId: 1,
+      variantId: 25,
+      quantity: 2,
+      variant,
+    });
+
+    try {
+      await service.updateItem(userOwner, 7, { quantity: 6 });
+      fail('Debe lanzar UnprocessableEntityException');
+    } catch (err) {
+      expect(err).toBeInstanceOf(UnprocessableEntityException);
+      const body = (err as UnprocessableEntityException).getResponse() as {
+        statusCode: number;
+        errors: Record<string, string[]>;
+      };
+      expect(body.statusCode).toBe(422);
+      expect(body.errors.quantity).toBeDefined();
+    }
   });
 
   it('C6: responde 404 cuando se intenta modificar o eliminar un ítem de otro usuario', async () => {
@@ -112,7 +151,7 @@ describe('CartService', () => {
     dao.findCartByOwner.mockResolvedValueOnce(makeCart({ id: 1, userId: 10 }));
     dao.findCartItemById.mockResolvedValueOnce({
       id: 99,
-      cartId: 2, // pertenece a otro carrito
+      cartId: 2,
       variantId: 25,
       quantity: 1,
       variant,

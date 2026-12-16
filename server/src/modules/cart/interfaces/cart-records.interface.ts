@@ -45,3 +45,8 @@ export interface CartTotalsResult {
   freeShippingThreshold: number;
   total: number;
 }
+
+export type AddCartItemOutcome =
+  | { status: 'ok' }
+  | { status: 'not_found' }
+  | { status: 'stock_exceeded'; requested: number; available: number };

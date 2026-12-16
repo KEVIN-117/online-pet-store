@@ -8,6 +8,7 @@ import { TokenService } from '../src/modules/auth/domain/token.service';
 import { CartDao } from '../src/modules/cart/dao/cart.dao';
 import type { CartOwner } from '../src/modules/cart/interfaces/cart-owner.interface';
 import type {
+  AddCartItemOutcome,
   CartItemRecord,
   CartRecord,
   CartVariantRecord,
@@ -77,16 +78,45 @@ function createInMemoryCartDao(variants: CartVariantRecord[]) {
       if (!variant) return null;
       return { ...item, variant };
     }),
-    upsertCartItemQuantity: jest.fn(
-      async (cartId: number, variantId: number, quantity: number) => {
+    addItemQuantity: jest.fn(
+      async (
+        cartId: number,
+        variantId: number,
+        deltaQuantity: number,
+      ): Promise<AddCartItemOutcome> => {
+        const variant = variantById.get(variantId);
+        if (!variant || !variant.productActive) {
+          return { status: 'not_found' };
+        }
+        let existing:
+          | { id: number; cartId: number; variantId: number; quantity: number }
+          | undefined;
         for (const item of items.values()) {
           if (item.cartId === cartId && item.variantId === variantId) {
-            item.quantity = quantity;
-            return;
+            existing = item;
+            break;
           }
         }
-        const created = { id: nextItemId++, cartId, variantId, quantity };
+        const nextQuantity = (existing?.quantity ?? 0) + deltaQuantity;
+        if (nextQuantity > variant.stock) {
+          return {
+            status: 'stock_exceeded',
+            requested: nextQuantity,
+            available: variant.stock,
+          };
+        }
+        if (existing) {
+          existing.quantity = nextQuantity;
+          return { status: 'ok' };
+        }
+        const created = {
+          id: nextItemId++,
+          cartId,
+          variantId,
+          quantity: nextQuantity,
+        };
         items.set(created.id, created);
+        return { status: 'ok' };
       },
     ),
     updateCartItemQuantity: jest.fn(
@@ -169,8 +199,8 @@ describe('Cart (/api/v1/cart) (e2e)', () => {
     }
   });
 
-  it('C1, C2, C3, C4, C5, C7: flujo completo de invitado con envío 0/499, suma de cantidades, límite de stock 422 y eliminación con quantity=0', async () => {
-    // C5: carrito vacío -> envío 0 y genera sessionId
+  it('C1, C2, C3, C4, C5, C7: flujo completo de invitado con envío 0/499, suma de cantidades, límite de stock 422 en POST y PATCH, y eliminación con quantity=0', async () => {
+    // C5: carrito vacío -> envío 0 y genera sessionId válido
     const emptyRes = await request(app.getHttpServer())
       .get('/api/v1/cart')
       .expect(200);
@@ -179,7 +209,7 @@ describe('Cart (/api/v1/cart) (e2e)', () => {
     expect(emptyRes.body.shipping).toBe(0);
     expect(emptyRes.body.total).toBe(0);
     const sessionId = emptyRes.body.sessionId as string;
-    expect(sessionId).toMatch(/^cs_/);
+    expect(sessionId).toMatch(/^cs_[a-f0-9]{32}$/);
 
     // C4: subtotal 4999 -> envío 499, total 5498
     const add4999 = await request(app.getHttpServer())
@@ -204,12 +234,22 @@ describe('Cart (/api/v1/cart) (e2e)', () => {
     expect(addMore.body.shipping).toBe(0);
     expect(addMore.body.total).toBe(14997);
 
-    // C2: stock 5, pedir 3 más (total 6) -> 422
-    await request(app.getHttpServer())
+    // C2 (POST): stock 5, pedir 3 más (total 6) -> 422 con errors.quantity
+    const postOverStock = await request(app.getHttpServer())
       .post('/api/v1/cart/items')
       .set('X-Cart-Session', sessionId)
       .send({ variantId: 11, quantity: 3 })
       .expect(422);
+    expect(postOverStock.body.errors.quantity).toBeDefined();
+
+    // C2 (PATCH): stock 5, actualizar a 6 -> 422 con errors.quantity
+    const itemId = addMore.body.items[0].id as number;
+    const patchOverStock = await request(app.getHttpServer())
+      .patch(`/api/v1/cart/items/${itemId}`)
+      .set('X-Cart-Session', sessionId)
+      .send({ quantity: 6 })
+      .expect(422);
+    expect(patchOverStock.body.errors.quantity).toBeDefined();
 
     // Variante de producto inactivo -> 404
     await request(app.getHttpServer())
@@ -219,7 +259,6 @@ describe('Cart (/api/v1/cart) (e2e)', () => {
       .expect(404);
 
     // C7: PATCH quantity=0 elimina la línea
-    const itemId = addMore.body.items[0].id as number;
     const cleared = await request(app.getHttpServer())
       .patch(`/api/v1/cart/items/${itemId}`)
       .set('X-Cart-Session', sessionId)
@@ -231,12 +270,29 @@ describe('Cart (/api/v1/cart) (e2e)', () => {
     expect(cleared.body.total).toBe(0);
   });
 
-  it('C6 y Seguridad: 401 con Bearer inválido y 404 al intentar modificar o eliminar el ítem de otro usuario', async () => {
+  it('C6 y Seguridad: 401 sin sesión en PATCH/DELETE, 401 con Bearer o X-Cart-Session inválidos, y 404 al operar ítems ajenos (usuarios e invitados)', async () => {
+    // 401 con Bearer inválido
     await request(app.getHttpServer())
       .get('/api/v1/cart')
       .set('Authorization', 'Bearer token.invalido')
       .expect(401);
 
+    // 401 con X-Cart-Session malformado (previene session fixation / "undefined")
+    await request(app.getHttpServer())
+      .get('/api/v1/cart')
+      .set('X-Cart-Session', 'undefined')
+      .expect(401);
+
+    // 401 en PATCH/DELETE sin usuario ni sesión
+    await request(app.getHttpServer())
+      .patch('/api/v1/cart/items/1')
+      .send({ quantity: 2 })
+      .expect(401);
+    await request(app.getHttpServer())
+      .delete('/api/v1/cart/items/1')
+      .expect(401);
+
+    // Aislamiento entre dos usuarios autenticados
     const tokenUser1 = tokenService.signAccessToken({ sub: 1, permVersion: 1 });
     const tokenUser2 = tokenService.signAccessToken({ sub: 2, permVersion: 1 });
 
@@ -248,17 +304,38 @@ describe('Cart (/api/v1/cart) (e2e)', () => {
 
     const itemId = created.body.items[0].id as number;
 
-    // Usuario 2 intenta modificar el ítem del usuario 1 -> 404
     await request(app.getHttpServer())
       .patch(`/api/v1/cart/items/${itemId}`)
       .set('Authorization', `Bearer ${tokenUser2}`)
       .send({ quantity: 2 })
       .expect(404);
 
-    // Usuario 2 intenta eliminar el ítem del usuario 1 -> 404
     await request(app.getHttpServer())
       .delete(`/api/v1/cart/items/${itemId}`)
       .set('Authorization', `Bearer ${tokenUser2}`)
+      .expect(404);
+
+    // Aislamiento entre dos sesiones de invitado
+    const guest1Cart = await request(app.getHttpServer())
+      .post('/api/v1/cart/items')
+      .send({ variantId: 10, quantity: 1 })
+      .expect(201);
+    const guest2Cart = await request(app.getHttpServer())
+      .get('/api/v1/cart')
+      .expect(200);
+
+    const guest1ItemId = guest1Cart.body.items[0].id as number;
+    const guest2Session = guest2Cart.body.sessionId as string;
+
+    await request(app.getHttpServer())
+      .patch(`/api/v1/cart/items/${guest1ItemId}`)
+      .set('X-Cart-Session', guest2Session)
+      .send({ quantity: 2 })
+      .expect(404);
+
+    await request(app.getHttpServer())
+      .delete(`/api/v1/cart/items/${guest1ItemId}`)
+      .set('X-Cart-Session', guest2Session)
       .expect(404);
 
     // Usuario 1 elimina su propio ítem -> 200

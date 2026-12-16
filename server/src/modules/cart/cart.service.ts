@@ -20,24 +20,20 @@ export class CartService {
   }
 
   async addItem(owner: CartOwner, dto: AddCartItemDto): Promise<CartResponse> {
-    const variant = await this.cartDao.findVariantById(dto.variantId);
-    if (!variant || !variant.productActive) {
+    const cart = await this.cartDao.getOrCreateCart(owner);
+    const outcome = await this.cartDao.addItemQuantity(
+      cart.id,
+      dto.variantId,
+      dto.quantity,
+    );
+
+    if (outcome.status === 'not_found') {
       throw new NotFoundException('La variante solicitada no existe.');
     }
 
-    const cart = await this.cartDao.getOrCreateCart(owner);
-    const existingItem = cart.items.find(
-      (item) => item.variantId === dto.variantId,
-    );
-    const nextQuantity = (existingItem?.quantity ?? 0) + dto.quantity;
-
-    this.assertStockAvailable(nextQuantity, variant.stock);
-
-    await this.cartDao.upsertCartItemQuantity(
-      cart.id,
-      dto.variantId,
-      nextQuantity,
-    );
+    if (outcome.status === 'stock_exceeded') {
+      this.throwStockExceeded(outcome.requested, outcome.available);
+    }
 
     const updated = await this.cartDao.findCartByOwner(owner);
     return mapCartToResponse(updated ?? cart);
@@ -64,7 +60,9 @@ export class CartService {
       if (!item.variant.productActive) {
         throw new NotFoundException('La variante solicitada no existe.');
       }
-      this.assertStockAvailable(dto.quantity, item.variant.stock);
+      if (dto.quantity > item.variant.stock) {
+        this.throwStockExceeded(dto.quantity, item.variant.stock);
+      }
       await this.cartDao.updateCartItemQuantity(item.id, dto.quantity);
     }
 
@@ -89,17 +87,15 @@ export class CartService {
     return mapCartToResponse(updated ?? { ...cart, items: [] });
   }
 
-  private assertStockAvailable(requested: number, available: number): void {
-    if (requested > available) {
-      throw new UnprocessableEntityException({
-        statusCode: 422,
-        message: 'Validation failed',
-        errors: {
-          quantity: [
-            `La cantidad solicitada (${requested}) supera el stock disponible (${available}).`,
-          ],
-        },
-      });
-    }
+  private throwStockExceeded(requested: number, available: number): never {
+    throw new UnprocessableEntityException({
+      statusCode: 422,
+      message: 'Validation failed',
+      errors: {
+        quantity: [
+          `La cantidad solicitada (${requested}) supera el stock disponible (${available}).`,
+        ],
+      },
+    });
   }
 }
