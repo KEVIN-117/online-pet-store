@@ -37,20 +37,54 @@ export function assertSeedEnvironmentAllowed(rawNodeEnv?: string): void {
 }
 
 export function validateSeedDataset(): void {
-  const petTypeSlugs = new Set(SEED_PET_TYPES.map((p) => p.slug));
-  const brandSlugs = new Set(SEED_BRANDS.map((b) => b.slug));
-  const categoryBySlug = new Map(SEED_CATEGORIES.map((c) => [c.slug, c]));
+  const petTypeSlugs = new Set<string>();
+  for (const pt of SEED_PET_TYPES) {
+    if (petTypeSlugs.has(pt.slug)) {
+      throw new Error(`PetType duplicado: "${pt.slug}".`);
+    }
+    petTypeSlugs.add(pt.slug);
+  }
 
-  const seenProductSlugs = new Set<string>();
-  const seenSkus = new Set<string>();
+  const brandSlugs = new Set<string>();
+  for (const brand of SEED_BRANDS) {
+    if (brandSlugs.has(brand.slug)) {
+      throw new Error(`Marca duplicada: "${brand.slug}".`);
+    }
+    brandSlugs.add(brand.slug);
+  }
 
+  const categoryBySlug = new Map<string, (typeof SEED_CATEGORIES)[number]>();
   for (const category of SEED_CATEGORIES) {
+    if (categoryBySlug.has(category.slug)) {
+      throw new Error(`Categoría duplicada: "${category.slug}".`);
+    }
     if (!petTypeSlugs.has(category.petTypeSlug)) {
       throw new Error(
         `Categoría "${category.slug}" referencia petTypeSlug inexistente "${category.petTypeSlug}".`,
       );
     }
+    categoryBySlug.set(category.slug, category);
   }
+
+  const seenCouponCodes = new Set<string>();
+  for (const coupon of SEED_COUPONS) {
+    if (seenCouponCodes.has(coupon.code)) {
+      throw new Error(`Cupón duplicado: "${coupon.code}".`);
+    }
+    seenCouponCodes.add(coupon.code);
+    if (!Number.isInteger(coupon.value) || coupon.value <= 0) {
+      throw new Error(`Valor inválido en cupón "${coupon.code}".`);
+    }
+    if (coupon.type === 'percent' && coupon.value > 100) {
+      throw new Error(`Porcentaje inválido en cupón "${coupon.code}".`);
+    }
+    if (!Number.isInteger(coupon.minPurchase) || coupon.minPurchase < 0) {
+      throw new Error(`minPurchase inválido en cupón "${coupon.code}".`);
+    }
+  }
+
+  const seenProductSlugs = new Set<string>();
+  const seenSkus = new Set<string>();
 
   let activeCount = 0;
 
@@ -106,6 +140,16 @@ export function validateSeedDataset(): void {
         throw new Error(`Stock inválido en SKU "${variant.sku}".`);
       }
     }
+
+    const seenPositions = new Set<number>();
+    for (const image of product.images) {
+      if (seenPositions.has(image.position)) {
+        throw new Error(
+          `Posición de imagen duplicada (${image.position}) en producto "${product.slug}".`,
+        );
+      }
+      seenPositions.add(image.position);
+    }
   }
 
   if (activeCount < 30) {
@@ -115,7 +159,11 @@ export function validateSeedDataset(): void {
   }
 }
 
-export async function runSeed(db: PrismaDbClient): Promise<SeedSummary> {
+export async function runSeed(
+  db: PrismaDbClient,
+  rawNodeEnv: string | undefined = process.env.NODE_ENV,
+): Promise<SeedSummary> {
+  assertSeedEnvironmentAllowed(rawNodeEnv);
   validateSeedDataset();
 
   const petTypeIdBySlug = new Map<string, number>();

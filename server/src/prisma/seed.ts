@@ -1,7 +1,6 @@
 import dotenv from 'dotenv';
 import { existsSync } from 'fs';
 import { resolve } from 'path';
-import { createDb } from './db';
 import {
   assertSeedEnvironmentAllowed,
   resolveSeedNodeEnv,
@@ -24,20 +23,25 @@ function loadLocalEnvFiles(nodeEnv: 'development' | 'test'): void {
 }
 
 async function main(): Promise<void> {
-  const nodeEnv = resolveSeedNodeEnv(process.env.NODE_ENV);
-  assertSeedEnvironmentAllowed(nodeEnv);
-  loadLocalEnvFiles(nodeEnv as 'development' | 'test');
+  const initialEnv = resolveSeedNodeEnv(process.env.NODE_ENV);
+  assertSeedEnvironmentAllowed(initialEnv);
+  loadLocalEnvFiles(initialEnv as 'development' | 'test');
+
+  // Re-validar tras cargar .env locales por si alguno define NODE_ENV=production
+  const finalEnv = resolveSeedNodeEnv(process.env.NODE_ENV);
+  assertSeedEnvironmentAllowed(finalEnv);
 
   const databaseUrl = process.env.DATABASE_URL?.trim();
   if (!databaseUrl) {
     throw new Error('DATABASE_URL es requerida para ejecutar el seeder.');
   }
 
+  const { createDb } = await import('./db');
   const db = createDb(databaseUrl);
   try {
-    const summary = await runSeed(db);
+    const summary = await runSeed(db, finalEnv);
     process.stdout.write(
-      `Seed completado (${nodeEnv}): ${summary.petTypes} tipos de mascota, ${summary.categories} categorías, ${summary.brands} marcas, ${summary.products} productos (${summary.variants} variantes, ${summary.images} imágenes), ${summary.coupons} cupones, ${summary.roles} roles y ${summary.permissions} permisos.\n`,
+      `Seed completado (${finalEnv}): ${summary.petTypes} tipos de mascota, ${summary.categories} categorías, ${summary.brands} marcas, ${summary.products} productos (${summary.variants} variantes, ${summary.images} imágenes), ${summary.coupons} cupones, ${summary.roles} roles y ${summary.permissions} permisos.\n`,
     );
   } finally {
     await db.close();

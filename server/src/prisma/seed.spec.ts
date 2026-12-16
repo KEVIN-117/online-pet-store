@@ -117,30 +117,37 @@ describe('Prisma development seed (SRV-012)', () => {
       typeof runSeed
     >[0];
 
-    const firstSummary = await runSeed(fakeDb);
+    // C2 en runSeed: rechaza producción sin tocar la BD
+    await expect(runSeed(fakeDb, 'production')).rejects.toThrow(
+      /no puede ejecutarse en producción/i,
+    );
+    await expect(runSeed(fakeDb, 'prod')).rejects.toThrow(
+      /no puede ejecutarse en producción/i,
+    );
+    expect(tables.PetType.create).toHaveBeenCalledTimes(0);
+
+    const firstSummary = await runSeed(fakeDb, 'development');
     expect(firstSummary.products).toBe(SEED_PRODUCTS.length);
     expect(tables.Product.rows).toHaveLength(SEED_PRODUCTS.length);
 
-    const createdCountsAfterFirst = {
-      products: tables.Product.create.mock.calls.length,
-      variants: tables.ProductVariant.create.mock.calls.length,
-      coupons: tables.Coupon.create.mock.calls.length,
-      roles: tables.Role.create.mock.calls.length,
-    };
+    const tableEntries = Object.entries(tables);
+    const countsAfterFirst = Object.fromEntries(
+      tableEntries.map(([name, table]) => [
+        name,
+        {
+          creates: table.create.mock.calls.length,
+          rows: table.rows.length,
+        },
+      ]),
+    );
 
-    await runSeed(fakeDb);
+    await runSeed(fakeDb, 'development');
 
-    expect(tables.Product.create.mock.calls.length).toBe(
-      createdCountsAfterFirst.products,
-    );
-    expect(tables.ProductVariant.create.mock.calls.length).toBe(
-      createdCountsAfterFirst.variants,
-    );
-    expect(tables.Coupon.create.mock.calls.length).toBe(
-      createdCountsAfterFirst.coupons,
-    );
-    expect(tables.Role.create.mock.calls.length).toBe(
-      createdCountsAfterFirst.roles,
-    );
+    for (const [name, table] of tableEntries) {
+      expect(table.create.mock.calls.length).toBe(
+        countsAfterFirst[name].creates,
+      );
+      expect(table.rows.length).toBe(countsAfterFirst[name].rows);
+    }
   });
 });
