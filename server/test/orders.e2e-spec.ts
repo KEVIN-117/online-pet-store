@@ -1,3 +1,4 @@
+import { getQueueToken } from '@nestjs/bullmq';
 import { INestApplication } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
@@ -13,6 +14,11 @@ import {
   validateCouponForCart,
 } from '../src/modules/cart/domain/cart.domain';
 import type { CouponRecord } from '../src/modules/cart/interfaces/cart-records.interface';
+import type { MailQueueLike } from '../src/modules/mail/interfaces/mail.interface';
+import {
+  ORDER_EMAIL_QUEUE,
+  SEND_ORDER_CONFIRMATION_JOB,
+} from '../src/modules/mail/mail.constants';
 import { OrderDao } from '../src/modules/orders/dao/order.dao';
 import {
   findInsufficientStockItems,
@@ -470,7 +476,18 @@ describe('Orders (/api/v1/orders) (e2e)', () => {
     expect(env.coupons.get(1)!.usedCount).toBe(1);
     expect(env.carts.get(10)!.items).toEqual([]);
 
-    // C6: reintento con el mismo Idempotency-Key devuelve el mismo pedido sin descontar stock otra vez
+    // SRV-010 C1: al terminar POST /api/v1/orders existe 1 job de correo en la cola
+    const mailQueue = app.get<MailQueueLike>(getQueueToken(ORDER_EMAIL_QUEUE));
+    const jobsAfterCreate = mailQueue.getJobs?.() ?? [];
+    expect(jobsAfterCreate).toHaveLength(1);
+    expect(jobsAfterCreate[0].name).toBe(SEND_ORDER_CONFIRMATION_JOB);
+    expect(jobsAfterCreate[0].data.orderNumber).toBe(created.body.orderNumber);
+    expect(jobsAfterCreate[0].data.customerEmail).toBe('ana@petshop.local');
+    expect(jobsAfterCreate[0].opts?.jobId).toBe(
+      `order-confirmation-${created.body.id}`,
+    );
+
+    // C6: reintento con el mismo Idempotency-Key devuelve el mismo pedido sin descontar stock ni duplicar job
     const replayed = await request(app.getHttpServer())
       .post('/api/v1/orders')
       .set('Authorization', `Bearer ${token10}`)
@@ -481,6 +498,7 @@ describe('Orders (/api/v1/orders) (e2e)', () => {
     expect(replayed.body.id).toBe(created.body.id);
     expect(replayed.body.orderNumber).toBe(created.body.orderNumber);
     expect(env.variants.get(25)!.stock).toBe(3);
+    expect(mailQueue.getJobs?.() ?? []).toHaveLength(1);
 
     // C4: Cliente 20 intenta comprar 4 unidades de variante 25 (solo quedan 3) -> 409 nombrando producto
     env.carts.set(20, {
@@ -498,9 +516,10 @@ describe('Orders (/api/v1/orders) (e2e)', () => {
     expect(conflict.body.items[0].productName).toBe('Croquetas Perro Adulto');
     expect(conflict.body.items[0].requested).toBe(4);
     expect(conflict.body.items[0].available).toBe(3);
-    // Stock y carrito de cliente 20 intactos tras 409
+    // Stock y carrito de cliente 20 intactos tras 409 y no se encola ningún correo nuevo
     expect(env.variants.get(25)!.stock).toBe(3);
     expect(env.carts.get(20)!.items).toHaveLength(1);
+    expect(mailQueue.getJobs?.() ?? []).toHaveLength(1);
 
     // C5: Cliente 20 no puede ver el pedido de Cliente 10 (404); Cliente 10 y manager sí (200)
     await request(app.getHttpServer())

@@ -5,6 +5,9 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+import type { OrderPlacedEventPayload } from '../mail/interfaces/mail.interface';
+import { ORDER_PLACED_EVENT } from '../mail/mail.constants';
 import { OrderDao } from './dao/order.dao';
 import { normalizeIdempotencyKey } from './domain/order.domain';
 import type { CreateOrderDto } from './dto/create-order.dto';
@@ -19,7 +22,10 @@ import { mapOrderToResponse } from './mappers/order.mapper';
 export class OrdersService {
   private readonly logger = new Logger(OrdersService.name);
 
-  constructor(private readonly orderDao: OrderDao) {}
+  constructor(
+    private readonly orderDao: OrderDao,
+    private readonly eventEmitter: EventEmitter2,
+  ) {}
 
   async createOrder(
     userId: number,
@@ -90,6 +96,39 @@ export class OrdersService {
       this.logger.log(
         `Pedido creado orderId=${outcome.order.id} orderNumber=${outcome.order.orderNumber} userId=${userId} total=${outcome.order.total} itemCount=${itemCount}`,
       );
+
+      const eventPayload: OrderPlacedEventPayload = {
+        orderId: outcome.order.id,
+        orderNumber: outcome.order.orderNumber,
+        userId: outcome.order.userId,
+        customerName:
+          `${outcome.order.address.firstName} ${outcome.order.address.lastName}`.trim(),
+        customerEmail: outcome.order.address.email,
+        shippingAddress: {
+          firstName: outcome.order.address.firstName,
+          lastName: outcome.order.address.lastName,
+          email: outcome.order.address.email,
+          phone: outcome.order.address.phone,
+          city: outcome.order.address.city,
+          address: outcome.order.address.address,
+          references: outcome.order.address.references,
+        },
+        items: outcome.order.items.map((item) => ({
+          productName: item.productName,
+          presentation: item.presentation,
+          sku: item.sku,
+          unitPrice: item.unitPrice,
+          quantity: item.quantity,
+          lineTotal: item.lineTotal,
+        })),
+        subtotal: outcome.order.subtotal,
+        discount: outcome.order.discount,
+        shipping: outcome.order.shipping,
+        total: outcome.order.total,
+        createdAt: outcome.order.createdAt.toISOString(),
+      };
+
+      this.eventEmitter.emit(ORDER_PLACED_EVENT, eventPayload);
     }
 
     return mapOrderToResponse(outcome.order);

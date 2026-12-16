@@ -78,6 +78,25 @@ const baseEnvsSchema = z.object({
   SHIPPING_FLAT_RATE_CENTS: z.coerce.number().int().min(0).default(499),
   SHIPPING_FREE_THRESHOLD_CENTS: z.coerce.number().int().min(0).default(5000),
   CART_SESSION_COOKIE_NAME: z.string().trim().min(1).default('cart_session'),
+  REDIS_HOST: z.string().trim().min(1).default('127.0.0.1'),
+  REDIS_PORT: z.coerce.number().int().min(1).max(65535).default(6379),
+  REDIS_PASSWORD: z.string().default(''),
+  BULLMQ_ENABLED: z
+    .enum(['true', 'false'])
+    .optional()
+    .transform((v) => (v === undefined ? undefined : v === 'true')),
+  ORDER_MAIL_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(20).default(3),
+  ORDER_MAIL_BACKOFF_MS: z.coerce.number().int().min(100).default(5000),
+  MAIL_TRANSPORT: z.enum(['log', 'smtp']).default('log'),
+  MAIL_FROM: z.string().trim().min(3).default('no-reply@petshop.local'),
+  SMTP_HOST: z.string().trim().default(''),
+  SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(587),
+  SMTP_SECURE: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
+  SMTP_USER: z.string().default(''),
+  SMTP_PASS: z.string().default(''),
 });
 
 export function parseEnvs(rawEnv: Record<string, string | undefined>): IEnvs {
@@ -91,7 +110,16 @@ export function parseEnvs(rawEnv: Record<string, string | undefined>): IEnvs {
     throw new Error(`Config validation error: ${parsed.error.message}`);
   }
 
-  const data = parsed.data;
+  const data = {
+    ...parsed.data,
+    BULLMQ_ENABLED: parsed.data.BULLMQ_ENABLED ?? nodeEnv !== 'test',
+  };
+
+  if (data.MAIL_TRANSPORT === 'smtp' && !data.SMTP_HOST) {
+    throw new Error(
+      'Config validation error: SMTP_HOST is required when MAIL_TRANSPORT=smtp.',
+    );
+  }
 
   if (data.NODE_ENV === 'production') {
     if (!data.DATABASE_URL) {

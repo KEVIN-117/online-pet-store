@@ -1,4 +1,5 @@
 export type AppEnvironment = 'development' | 'test' | 'production';
+export type MailTransportMode = 'log' | 'smtp';
 
 export interface IEnvs {
   PORT: string;
@@ -20,4 +21,17 @@ export interface IEnvs {
   SHIPPING_FLAT_RATE_CENTS: number;
   SHIPPING_FREE_THRESHOLD_CENTS: number;
   CART_SESSION_COOKIE_NAME: string;
+  REDIS_HOST: string;
+  REDIS_PORT: number;
+  REDIS_PASSWORD: string;
+  BULLMQ_ENABLED: boolean;
+  ORDER_MAIL_MAX_ATTEMPTS: number;
+  ORDER_MAIL_BACKOFF_MS: number;
+  MAIL_TRANSPORT: MailTransportMode;
+  MAIL_FROM: string;
+  SMTP_HOST: string;
+  SMTP_PORT: number;
+  SMTP_SECURE: boolean;
+  SMTP_USER: string;
+  SMTP_PASS: string;
 }
