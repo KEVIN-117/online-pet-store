@@ -95,3 +95,29 @@ export interface PaginatedOrdersRecord {
   data: OrderRecord[];
   total: number;
 }
+
+export interface ResolvedOrderLine {
+  variantId: number;
+  productName: string;
+  presentation: string;
+  sku: string;
+  unitPrice: number;
+  quantity: number;
+  availableStock: number;
+}
+
+export interface StoredOrderRow {
+  id: number;
+  orderNumber: string;
+  userId: number;
+  addressId: number;
+  couponId: number | null;
+  idempotencyKey: string | null;
+  status: string;
+  paymentMethod: string;
+  subtotal: number;
+  discount: number;
+  shipping: number;
+  total: number;
+  createdAt: unknown;
+}

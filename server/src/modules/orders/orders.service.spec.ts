@@ -195,4 +195,18 @@ describe('OrdersService', () => {
     expect(replayed.orderNumber).toBe('PS-2026-000042');
     expect(logSpy).toHaveBeenCalledTimes(0);
   });
+
+  it('C6: responde 422 con errors.idempotencyKey cuando la clave viene presente pero inválida', async () => {
+    const dao = { createOrderFromCart: jest.fn() };
+    const service = new OrdersService(dao as unknown as OrderDao);
+
+    for (const invalid of ['', '   ', 'a'.repeat(129)]) {
+      await expect(
+        service.createOrder(10, makeValidDto(), invalid),
+      ).rejects.toMatchObject({
+        response: { errors: { idempotencyKey: [expect.any(String)] } },
+      });
+    }
+    expect(dao.createOrderFromCart).not.toHaveBeenCalled();
+  });
 });

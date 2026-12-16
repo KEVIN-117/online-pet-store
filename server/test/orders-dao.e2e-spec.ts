@@ -2,13 +2,12 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { PrismaModule } from '../src/core/prisma/prisma.module';
 import { PrismaService } from '../src/core/prisma/prisma.service';
 import { OrderDao } from '../src/modules/orders/dao/order.dao';
-import { OrdersModule } from '../src/modules/orders/orders.module';
 import type { CreateOrderTransactionInput } from '../src/modules/orders/interfaces/order-records.interface';
 
 const describeWithDb = process.env['DATABASE_URL'] ? describe : describe.skip;
 
 describeWithDb('OrderDao contra PostgreSQL (e2e)', () => {
-  let moduleRef: TestingModule;
+  let moduleRef: TestingModule | undefined;
   let prisma: PrismaService;
   let orderDao: OrderDao;
   const suffix = `${Date.now()}-${Math.floor(Math.random() * 10000)}`;
@@ -116,11 +115,13 @@ describeWithDb('OrderDao contra PostgreSQL (e2e)', () => {
   }
 
   beforeAll(async () => {
-    moduleRef = await Test.createTestingModule({
-      imports: [PrismaModule, OrdersModule],
+    const compiled = await Test.createTestingModule({
+      imports: [PrismaModule],
+      providers: [OrderDao],
     }).compile();
-    prisma = moduleRef.get(PrismaService);
-    orderDao = moduleRef.get(OrderDao);
+    moduleRef = compiled;
+    prisma = compiled.get(PrismaService);
+    orderDao = compiled.get(OrderDao);
 
     const petType = await prisma.orm.public.PetType.create({
       name: 'Perro',
@@ -152,6 +153,10 @@ describeWithDb('OrderDao contra PostgreSQL (e2e)', () => {
   });
 
   afterAll(async () => {
+    if (!prisma) {
+      await moduleRef?.close();
+      return;
+    }
     for (const userId of userIds) {
       const orders = await prisma.orm.public.Order.where({ userId }).all();
       for (const order of orders) {
@@ -188,7 +193,7 @@ describeWithDb('OrderDao contra PostgreSQL (e2e)', () => {
     if (petTypeId) {
       await prisma.orm.public.PetType.where({ id: petTypeId }).delete();
     }
-    await moduleRef.close();
+    await moduleRef?.close();
   });
 
   it('C4: dos checkouts simultáneos sobre la última unidad dan un created y un insufficient_stock', async () => {
@@ -310,5 +315,135 @@ describeWithDb('OrderDao contra PostgreSQL (e2e)', () => {
     expect(first.data.map((o) => o.id)).toEqual(
       [...createdIds].sort((a, b) => b - a).slice(0, 2),
     );
+  });
+
+  it('C4 determinista: si el stock baja entre la lectura y el UPDATE, devuelve insufficient_stock con el available real y sin tocar lo demás', async () => {
+    const variantA = await createVariant(5);
+    const variantB = await createVariant(3);
+    const userId = await createUser();
+    await fillCart(userId, variantA, 1);
+    const cart = await prisma.orm.public.Cart.where({ userId }).first();
+    if (!cart) {
+      throw new Error('carrito no creado');
+    }
+    await prisma.orm.public.CartItem.create({
+      cartId: cart.id,
+      variantId: variantB,
+      quantity: 2,
+    });
+
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let markLocked: () => void = () => undefined;
+    const locked = new Promise<void>((resolve) => {
+      markLocked = resolve;
+    });
+
+    // Segunda conexión: baja el stock de B y retiene el lock de fila hasta soltarla.
+    const blocker = prisma.client.transaction(async (tx) => {
+      await tx.orm.public.ProductVariant.where({ id: variantB }).update({
+        stock: 1,
+      });
+      markLocked();
+      await gate;
+    });
+    await locked;
+
+    const checkout = orderDao.createOrderFromCart(checkoutInput(userId));
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    release();
+    await blocker;
+    const outcome = await checkout;
+
+    expect(outcome.status).toBe('insufficient_stock');
+    if (outcome.status !== 'insufficient_stock') {
+      throw new Error('resultado inesperado');
+    }
+    expect(outcome.items).toHaveLength(1);
+    expect(outcome.items[0]).toMatchObject({
+      variantId: variantB,
+      requested: 2,
+      available: 1,
+    });
+    expect(await stockOf(variantA)).toBe(5);
+    expect(await stockOf(variantB)).toBe(1);
+    expect(await cartItemCount(userId)).toBe(2);
+    expect(await prisma.orm.public.Order.where({ userId }).all()).toHaveLength(
+      0,
+    );
+  });
+
+  it('C6 concurrente: misma clave y mismo usuario producen un solo pedido, el mismo id y stock descontado una vez', async () => {
+    const variantId = await createVariant(5);
+    const userId = await createUser();
+    await fillCart(userId, variantId, 1);
+    const input = { ...checkoutInput(userId), idempotencyKey: `key-${suffix}` };
+
+    const outcomes = await Promise.all([
+      orderDao.createOrderFromCart(input),
+      orderDao.createOrderFromCart(input),
+    ]);
+
+    expect(outcomes.map((o) => o.status).sort()).toEqual([
+      'created',
+      'idempotent_replay',
+    ]);
+    const ids = outcomes.map((o) =>
+      o.status === 'created' || o.status === 'idempotent_replay'
+        ? o.order.id
+        : -1,
+    );
+    expect(ids[0]).toBe(ids[1]);
+    expect(await prisma.orm.public.Order.where({ userId }).all()).toHaveLength(
+      1,
+    );
+    expect(await stockOf(variantId)).toBe(4);
+  });
+
+  it('la misma Idempotency-Key en dos usuarios distintos crea dos pedidos independientes', async () => {
+    const variantId = await createVariant(5);
+    const userA = await createUser();
+    const userB = await createUser();
+    await fillCart(userA, variantId, 1);
+    await fillCart(userB, variantId, 1);
+    const key = `shared-${suffix}`;
+
+    const outcomes = await Promise.all([
+      orderDao.createOrderFromCart({
+        ...checkoutInput(userA),
+        idempotencyKey: key,
+      }),
+      orderDao.createOrderFromCart({
+        ...checkoutInput(userB),
+        idempotencyKey: key,
+      }),
+    ]);
+
+    expect(outcomes.map((o) => o.status)).toEqual(['created', 'created']);
+    const ids = outcomes.map((o) => (o.status === 'created' ? o.order.id : -1));
+    expect(ids[0]).not.toBe(ids[1]);
+    expect(await stockOf(variantId)).toBe(3);
+  });
+
+  it('el mismo usuario sin clave con dos envíos concurrentes crea un solo pedido', async () => {
+    const variantId = await createVariant(5);
+    const userId = await createUser();
+    await fillCart(userId, variantId, 1);
+
+    const outcomes = await Promise.all([
+      orderDao.createOrderFromCart(checkoutInput(userId)),
+      orderDao.createOrderFromCart(checkoutInput(userId)),
+    ]);
+
+    expect(outcomes.map((o) => o.status).sort()).toEqual([
+      'created',
+      'empty_cart',
+    ]);
+    expect(await prisma.orm.public.Order.where({ userId }).all()).toHaveLength(
+      1,
+    );
+    expect(await stockOf(variantId)).toBe(4);
   });
 });

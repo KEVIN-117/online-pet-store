@@ -27,8 +27,12 @@ import type {
   OrderStatus,
   PaginatedOrdersRecord,
   PaymentMethod,
+  ResolvedOrderLine,
   StockCheckCandidate,
+  StoredOrderRow,
 } from '../interfaces/order-records.interface';
+
+const CHECKOUT_LOCK_NAMESPACE = 9001;
 
 class CheckoutRejectedError extends Error {
   constructor(readonly rejection: CheckoutRejection) {
@@ -54,30 +58,42 @@ function normalizeCouponType(raw: string): StoredCouponType {
   return 'invalid';
 }
 
-function normalizeOrderStatus(raw: string): OrderStatus {
-  const allowed: OrderStatus[] = [
-    'pending',
-    'confirmed',
-    'preparing',
-    'shipped',
-    'delivered',
-    'cancelled',
-  ];
-  return allowed.includes(raw as OrderStatus)
-    ? (raw as OrderStatus)
-    : 'confirmed';
+const ORDER_STATUSES: readonly OrderStatus[] = [
+  'pending',
+  'confirmed',
+  'preparing',
+  'shipped',
+  'delivered',
+  'cancelled',
+];
+
+const PAYMENT_METHODS: readonly PaymentMethod[] = [
+  'card',
+  'qr',
+  'transfer',
+  'cash_on_delivery',
+];
+
+function isOrderStatus(value: string): value is OrderStatus {
+  return ORDER_STATUSES.some((status) => status === value);
 }
 
-function normalizePaymentMethod(raw: string): PaymentMethod {
-  const allowed: PaymentMethod[] = [
-    'card',
-    'qr',
-    'transfer',
-    'cash_on_delivery',
-  ];
-  return allowed.includes(raw as PaymentMethod)
-    ? (raw as PaymentMethod)
-    : 'card';
+function isPaymentMethod(value: string): value is PaymentMethod {
+  return PAYMENT_METHODS.some((method) => method === value);
+}
+
+function parseOrderStatus(value: string): OrderStatus {
+  if (!isOrderStatus(value)) {
+    throw new Error(`Estado de pedido desconocido: ${value}`);
+  }
+  return value;
+}
+
+function parsePaymentMethod(value: string): PaymentMethod {
+  if (!isPaymentMethod(value)) {
+    throw new Error(`Método de pago desconocido: ${value}`);
+  }
+  return value;
 }
 
 @Injectable()
@@ -98,8 +114,50 @@ export class OrderDao {
     }
 
     try {
+      const outcome = await this.runCheckoutTransaction(input);
+      if (
+        input.idempotencyKey !== null &&
+        outcome.status !== 'created' &&
+        outcome.status !== 'idempotent_replay'
+      ) {
+        const existing = await this.findOrderByIdempotencyKey(
+          input.userId,
+          input.idempotencyKey,
+        );
+        if (existing) {
+          return { status: 'idempotent_replay', order: existing };
+        }
+      }
+      return outcome;
+    } catch (error) {
+      if (isUniqueViolationError(error) && input.idempotencyKey !== null) {
+        const existing = await this.findOrderByIdempotencyKey(
+          input.userId,
+          input.idempotencyKey,
+        );
+        if (existing) {
+          return { status: 'idempotent_replay', order: existing };
+        }
+      }
+      throw error;
+    }
+  }
+
+  private async runCheckoutTransaction(
+    input: CreateOrderTransactionInput,
+  ): Promise<CreateOrderOutcome> {
+    try {
       return await this.prisma.client.transaction(
         async (tx): Promise<CreateOrderOutcome> => {
+          // Serializa los checkouts del mismo usuario: evita pedidos duplicados
+          // y replays concurrentes que lean antes del commit del primero.
+          await tx.execute(
+            tx.raw
+              .sql`SELECT pg_advisory_xact_lock(${CHECKOUT_LOCK_NAMESPACE}, ${input.userId})`
+              .affectedCount()
+              .build(),
+          );
+
           if (input.idempotencyKey !== null) {
             const existingRaw = await tx.orm.public.Order.where({
               userId: input.userId,
@@ -133,15 +191,7 @@ export class OrderDao {
           );
 
           const stockCandidates: StockCheckCandidate[] = [];
-          const resolvedLines: Array<{
-            variantId: number;
-            productName: string;
-            presentation: string;
-            sku: string;
-            unitPrice: number;
-            quantity: number;
-            availableStock: number;
-          }> = [];
+          const resolvedLines: ResolvedOrderLine[] = [];
 
           for (const item of sortedCartItems) {
             const variant = await tx.orm.public.ProductVariant.where({
@@ -390,8 +440,8 @@ export class OrderDao {
             addressId: createdOrder.addressId,
             couponId: createdOrder.couponId,
             idempotencyKey: createdOrder.idempotencyKey,
-            status: normalizeOrderStatus(createdOrder.status),
-            paymentMethod: normalizePaymentMethod(createdOrder.paymentMethod),
+            status: parseOrderStatus(createdOrder.status),
+            paymentMethod: parsePaymentMethod(createdOrder.paymentMethod),
             subtotal: createdOrder.subtotal,
             discount: createdOrder.discount,
             shipping: createdOrder.shipping,
@@ -407,15 +457,6 @@ export class OrderDao {
     } catch (error) {
       if (error instanceof CheckoutRejectedError) {
         return error.rejection;
-      }
-      if (isUniqueViolationError(error) && input.idempotencyKey !== null) {
-        const existing = await this.findOrderByIdempotencyKey(
-          input.userId,
-          input.idempotencyKey,
-        );
-        if (existing) {
-          return { status: 'idempotent_replay', order: existing };
-        }
       }
       throw error;
     }
@@ -451,14 +492,7 @@ export class OrderDao {
     ]);
     const total = totals.total;
 
-    const hydrated = await Promise.all(
-      pageRows.map((row) => this.hydrateOrder(row)),
-    );
-
-    return {
-      data: hydrated.filter((o): o is OrderRecord => o !== null),
-      total,
-    };
+    return { data: await this.hydrateOrders(pageRows), total };
   }
 
   private async findOrderByIdempotencyKey(
@@ -475,68 +509,81 @@ export class OrderDao {
     return this.hydrateOrder(rawOrder);
   }
 
-  private async hydrateOrder(rawOrder: {
-    id: number;
-    orderNumber: string;
-    userId: number;
-    addressId: number;
-    couponId: number | null;
-    idempotencyKey: string | null;
-    status: string;
-    paymentMethod: string;
-    subtotal: number;
-    discount: number;
-    shipping: number;
-    total: number;
-    createdAt: unknown;
-  }): Promise<OrderRecord | null> {
-    const [rawAddress, rawItems] = await Promise.all([
-      this.prisma.orm.public.Address.where({ id: rawOrder.addressId }).first(),
-      this.prisma.orm.public.OrderItem.where({ orderId: rawOrder.id }).all(),
+  private async hydrateOrder(
+    rawOrder: StoredOrderRow,
+  ): Promise<OrderRecord | null> {
+    const [order] = await this.hydrateOrders([rawOrder]);
+    return order ?? null;
+  }
+
+  private async hydrateOrders(
+    rawOrders: StoredOrderRow[],
+  ): Promise<OrderRecord[]> {
+    if (rawOrders.length === 0) {
+      return [];
+    }
+    const addressIds = rawOrders.map((order) => order.addressId);
+    const orderIds = rawOrders.map((order) => order.id);
+
+    const [rawAddresses, rawItems] = await Promise.all([
+      this.prisma.orm.public.Address.where((address) =>
+        address.id.in(addressIds),
+      ).all(),
+      this.prisma.orm.public.OrderItem.where((item) =>
+        item.orderId.in(orderIds),
+      ).all(),
     ]);
 
-    if (!rawAddress) {
-      return null;
+    const orders: OrderRecord[] = [];
+    for (const rawOrder of rawOrders) {
+      const rawAddress = rawAddresses.find(
+        (address) => address.id === rawOrder.addressId,
+      );
+      if (!rawAddress) {
+        continue;
+      }
+      const items = rawItems
+        .filter((item) => item.orderId === rawOrder.id)
+        .sort((a, b) => a.id - b.id);
+
+      orders.push({
+        id: rawOrder.id,
+        orderNumber: rawOrder.orderNumber,
+        userId: rawOrder.userId,
+        addressId: rawOrder.addressId,
+        couponId: rawOrder.couponId,
+        idempotencyKey: rawOrder.idempotencyKey,
+        status: parseOrderStatus(rawOrder.status),
+        paymentMethod: parsePaymentMethod(rawOrder.paymentMethod),
+        subtotal: rawOrder.subtotal,
+        discount: rawOrder.discount,
+        shipping: rawOrder.shipping,
+        total: rawOrder.total,
+        createdAt: toDate(rawOrder.createdAt),
+        address: {
+          id: rawAddress.id,
+          userId: rawAddress.userId,
+          firstName: rawAddress.firstName,
+          lastName: rawAddress.lastName,
+          email: rawAddress.email,
+          phone: rawAddress.phone,
+          city: rawAddress.city,
+          address: rawAddress.address,
+          references: rawAddress.references,
+        },
+        items: items.map((item) => ({
+          id: item.id,
+          orderId: item.orderId,
+          variantId: item.variantId,
+          productName: item.productName,
+          presentation: item.presentation,
+          sku: item.sku,
+          unitPrice: item.unitPrice,
+          quantity: item.quantity,
+          lineTotal: item.lineTotal,
+        })),
+      });
     }
-
-    const sortedItems = [...rawItems].sort((a, b) => a.id - b.id);
-
-    return {
-      id: rawOrder.id,
-      orderNumber: rawOrder.orderNumber,
-      userId: rawOrder.userId,
-      addressId: rawOrder.addressId,
-      couponId: rawOrder.couponId,
-      idempotencyKey: rawOrder.idempotencyKey,
-      status: normalizeOrderStatus(rawOrder.status),
-      paymentMethod: normalizePaymentMethod(rawOrder.paymentMethod),
-      subtotal: rawOrder.subtotal,
-      discount: rawOrder.discount,
-      shipping: rawOrder.shipping,
-      total: rawOrder.total,
-      createdAt: toDate(rawOrder.createdAt),
-      address: {
-        id: rawAddress.id,
-        userId: rawAddress.userId,
-        firstName: rawAddress.firstName,
-        lastName: rawAddress.lastName,
-        email: rawAddress.email,
-        phone: rawAddress.phone,
-        city: rawAddress.city,
-        address: rawAddress.address,
-        references: rawAddress.references,
-      },
-      items: sortedItems.map((item) => ({
-        id: item.id,
-        orderId: item.orderId,
-        variantId: item.variantId,
-        productName: item.productName,
-        presentation: item.presentation,
-        sku: item.sku,
-        unitPrice: item.unitPrice,
-        quantity: item.quantity,
-        lineTotal: item.lineTotal,
-      })),
-    };
+    return orders;
   }
 }

@@ -26,7 +26,17 @@ export class OrdersService {
     dto: CreateOrderDto,
     rawIdempotencyKey?: string,
   ): Promise<OrderResponse> {
-    const idempotencyKey = normalizeIdempotencyKey(rawIdempotencyKey);
+    const keyResult = normalizeIdempotencyKey(rawIdempotencyKey);
+    if (keyResult.valid === false) {
+      throw new UnprocessableEntityException({
+        statusCode: 422,
+        message: 'Validation failed',
+        errors: {
+          idempotencyKey: [keyResult.message],
+        },
+      });
+    }
+    const idempotencyKey = keyResult.key;
 
     const outcome = await this.orderDao.createOrderFromCart({
       userId,

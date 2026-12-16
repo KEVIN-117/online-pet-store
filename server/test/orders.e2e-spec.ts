@@ -524,4 +524,24 @@ describe('Orders (/api/v1/orders) (e2e)', () => {
       totalPages: 2,
     });
   });
+
+  it('C6: Idempotency-Key presente pero vacía o de más de 128 caracteres responde 422 con errors.idempotencyKey', async () => {
+    const token10 = tokenService.signAccessToken({ sub: 10, permVersion: 1 });
+    env.carts.set(10, {
+      userId: 10,
+      couponId: null,
+      items: [{ variantId: 25, quantity: 1 }],
+    });
+
+    for (const key of ['   ', 'a'.repeat(129)]) {
+      const res = await request(app.getHttpServer())
+        .post('/api/v1/orders')
+        .set('Authorization', `Bearer ${token10}`)
+        .set('Idempotency-Key', key)
+        .send(VALID_CHECKOUT_BODY)
+        .expect(422);
+      expect(res.body.errors.idempotencyKey[0]).toMatch(/1 y 128/);
+    }
+    expect(env.orders.size).toBe(0);
+  });
 });

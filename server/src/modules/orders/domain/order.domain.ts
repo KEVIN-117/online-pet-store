@@ -35,15 +35,21 @@ export function findInsufficientStockItems(
   return failures;
 }
 
+export type IdempotencyKeyResult =
+  { valid: true; key: string | null } | { valid: false; message: string };
+
 export function normalizeIdempotencyKey(
   raw: string | undefined,
-): string | null {
-  if (!raw) {
-    return null;
+): IdempotencyKeyResult {
+  if (raw === undefined) {
+    return { valid: true, key: null };
   }
   const trimmed = raw.trim();
   if (trimmed.length === 0 || trimmed.length > MAX_IDEMPOTENCY_KEY_LENGTH) {
-    return null;
+    return {
+      valid: false,
+      message: `La clave de idempotencia debe tener entre 1 y ${MAX_IDEMPOTENCY_KEY_LENGTH} caracteres.`,
+    };
   }
-  return trimmed;
+  return { valid: true, key: trimmed };
 }

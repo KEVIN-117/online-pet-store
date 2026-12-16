@@ -22,6 +22,7 @@ function cloneTable(table: Map<number, Row>): Map<number, Row> {
 function createFake(options: {
   onVariantRead?: (state: FakeState) => void;
   onCouponRead?: (state: FakeState) => void;
+  onOrderRead?: (state: FakeState, reads: number) => void;
   couponUsedCount?: number;
   couponMaxUses?: number | null;
 }) {
@@ -81,6 +82,9 @@ function createFake(options: {
   let sequence = 100;
 
   const windows: string[] = [];
+  const events: string[] = [];
+  const allQueries: string[] = [];
+  let orderReads = 0;
 
   function collection(
     table: Map<number, Row>,
@@ -111,6 +115,10 @@ function createFake(options: {
                   (n: number): Predicate =>
                   (row) =>
                     Number(row[field]) < n,
+                in:
+                  (values: number[]): Predicate =>
+                  (row) =>
+                    values.includes(Number(row[field])),
               }),
             },
           );
@@ -128,7 +136,14 @@ function createFake(options: {
         );
       },
       first: async () => {
+        if (table === state.orders) {
+          orderReads += 1;
+          options.onOrderRead?.(state, orderReads);
+        }
         const found = matches()[0];
+        if (table === state.carts) {
+          events.push('cart-read');
+        }
         if (!found) {
           return null;
         }
@@ -141,7 +156,10 @@ function createFake(options: {
         }
         return row;
       },
-      all: async () => matches(),
+      all: async () => {
+        allQueries.push(tableName(table));
+        return matches();
+      },
       update: async (values: Row) => {
         const row = matches()[0];
         if (!row) {
@@ -225,7 +243,29 @@ function createFake(options: {
     ],
   ]);
   const orderItems = new Map<number, Row>();
+  const tableNames = new Map<Map<number, Row>, string>([
+    [state.variants, 'ProductVariant'],
+    [state.coupons, 'Coupon'],
+    [state.orders, 'Order'],
+    [state.cartItems, 'CartItem'],
+    [state.carts, 'Cart'],
+    [addresses, 'Address'],
+    [orderItems, 'OrderItem'],
+  ]);
+  function tableName(table: Map<number, Row>): string {
+    return tableNames.get(table) ?? 'unknown';
+  }
+
   const tx = {
+    raw: {
+      sql: (_strings: TemplateStringsArray, ...values: unknown[]) => ({
+        affectedCount: () => ({ build: () => ({ values }) }),
+      }),
+    },
+    execute: async (plan: { values: unknown[] }) => {
+      events.push(`lock:${plan.values.join(',')}`);
+      return {};
+    },
     orm: {
       public: {
         Cart: collection(state.carts),
@@ -263,11 +303,13 @@ function createFake(options: {
         throw error;
       }
     },
+    raw: tx.raw,
+    execute: tx.execute,
     orm: tx.orm,
   };
 
   const prisma = { client, orm: tx.orm } as unknown as PrismaService;
-  return { state, windows, dao: new OrderDao(prisma) };
+  return { state, windows, events, allQueries, dao: new OrderDao(prisma) };
 }
 
 const INPUT: CreateOrderTransactionInput = {
@@ -345,6 +387,49 @@ describe('OrderDao.createOrderFromCart (decremento atómico de stock)', () => {
   });
 });
 
+describe('OrderDao.createOrderFromCart (serialización por usuario)', () => {
+  it('toma el lock advisory del usuario antes de leer el carrito', async () => {
+    const { events, dao } = createFake({});
+
+    await dao.createOrderFromCart(INPUT);
+
+    expect(events[0]).toMatch(/^lock:.*\b10$/);
+    expect(events.indexOf('cart-read')).toBeGreaterThan(0);
+  });
+
+  it('si el resultado no es created y la clave ya tiene pedido, devuelve el replay en vez del rechazo', async () => {
+    const { state, dao } = createFake({
+      onOrderRead: (s, reads) => {
+        if (reads === 3) {
+          s.orders.set(7, {
+            id: 7,
+            orderNumber: 'PS-2026-000007',
+            userId: 10,
+            addressId: 1,
+            couponId: null,
+            idempotencyKey: 'key-1',
+            status: 'confirmed',
+            paymentMethod: 'qr',
+            subtotal: 1,
+            discount: 0,
+            shipping: 0,
+            total: 1,
+            createdAt: new Date(),
+          });
+        }
+      },
+    });
+    state.cartItems.clear();
+
+    const outcome = await dao.createOrderFromCart({
+      ...INPUT,
+      idempotencyKey: 'key-1',
+    });
+
+    expect(outcome.status).toBe('idempotent_replay');
+  });
+});
+
 describe('OrderDao.findOrders (paginación en BD)', () => {
   it('pide solo la página a la BD y calcula el total con una consulta aparte', async () => {
     const { state, windows, dao } = createFake({});
@@ -370,5 +455,56 @@ describe('OrderDao.findOrders (paginación en BD)', () => {
 
     expect(result.total).toBe(3);
     expect(windows).toEqual(['limit:2', 'offset:2']);
+  });
+
+  it('hidrata la página con una sola consulta de direcciones y una de ítems', async () => {
+    const { state, allQueries, dao } = createFake({});
+    state.carts.clear();
+    for (let i = 1; i <= 2; i++) {
+      state.orders.set(i, {
+        id: i,
+        orderNumber: `PS-${i}`,
+        userId: 10,
+        addressId: 1,
+        couponId: null,
+        idempotencyKey: null,
+        status: 'confirmed',
+        paymentMethod: 'qr',
+        subtotal: 1,
+        discount: 0,
+        shipping: 0,
+        total: 1,
+        createdAt: new Date(),
+      });
+    }
+
+    const result = await dao.findOrders({ userId: 10, page: 1, limit: 2 });
+
+    expect(result.data).toHaveLength(2);
+    expect(allQueries.filter((q) => q === 'Address')).toHaveLength(1);
+    expect(allQueries.filter((q) => q === 'OrderItem')).toHaveLength(1);
+  });
+
+  it('lanza error ante un estado de pedido desconocido en vez de normalizarlo en silencio', async () => {
+    const { state, dao } = createFake({});
+    state.orders.set(1, {
+      id: 1,
+      orderNumber: 'PS-1',
+      userId: 10,
+      addressId: 1,
+      couponId: null,
+      idempotencyKey: null,
+      status: 'weird',
+      paymentMethod: 'qr',
+      subtotal: 1,
+      discount: 0,
+      shipping: 0,
+      total: 1,
+      createdAt: new Date(),
+    });
+
+    await expect(
+      dao.findOrders({ userId: 10, page: 1, limit: 2 }),
+    ).rejects.toThrow(/weird/);
   });
 });

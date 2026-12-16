@@ -60,10 +60,22 @@ describe('order.domain', () => {
     ]);
   });
 
-  it('C6: normaliza Idempotency-Key válido (1-128 chars) y rechaza vacíos o >128 chars', () => {
-    expect(normalizeIdempotencyKey(undefined)).toBeNull();
-    expect(normalizeIdempotencyKey('   ')).toBeNull();
-    expect(normalizeIdempotencyKey('  order-req-123  ')).toBe('order-req-123');
-    expect(normalizeIdempotencyKey('a'.repeat(129))).toBeNull();
+  it('C6: valida Idempotency-Key (1-128 chars): ausente es null, presente inválido se reporta', () => {
+    expect(normalizeIdempotencyKey(undefined)).toEqual({
+      valid: true,
+      key: null,
+    });
+    expect(normalizeIdempotencyKey('  order-req-123  ')).toEqual({
+      valid: true,
+      key: 'order-req-123',
+    });
+    expect(normalizeIdempotencyKey('a'.repeat(128))).toEqual({
+      valid: true,
+      key: 'a'.repeat(128),
+    });
+    for (const invalid of ['', '   ', 'a'.repeat(129)]) {
+      const result = normalizeIdempotencyKey(invalid);
+      expect(result.valid).toBe(false);
+    }
   });
 });
