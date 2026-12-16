@@ -1,7 +1,7 @@
 /* eslint-disable @next/next/no-img-element */
 "use client";
 import { cn } from "@/lib/utils"
-import { FolderTree, Settings, LayoutList, HomeIcon, MoveLeft } from 'lucide-react';
+import { Settings, HomeIcon, MoveLeft } from 'lucide-react';
 import { motion } from "motion/react"
 import { useState } from "react"
 import { Sidebar, SidebarBody, SidebarLink } from "./SideNab";
@@ -15,20 +15,6 @@ export function SidebarProviderDemo({ children }: { children?: React.ReactNode }
             href: "/",
             icon: (
                 <HomeIcon className="text-neutral-700 dark:text-neutral-200 h-5 w-5 flex-shrink-0" />
-            ),
-        },
-        {
-            label: "Posts",
-            href: "/todos",
-            icon: (
-                <LayoutList className="text-neutral-700 dark:text-neutral-200 h-5 w-5 flex-shrink-0" />
-            ),
-        },
-        {
-            label: "Tree Menu",
-            href: "/tree-menu",
-            icon: (
-                <FolderTree className="text-neutral-700 dark:text-neutral-200 h-5 w-5 flex-shrink-0" />
             ),
         },
         {
