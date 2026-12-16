@@ -701,4 +701,49 @@ describe('Cart (/api/v1/cart) (e2e)', () => {
     expect(guestAfterMerge.body.items).toEqual([]);
     expect(guestAfterMerge.body.itemCount).toBe(0);
   });
+
+  it('SRV-008 C3, C4 y Seguridad: login con cookie cart_session transfiere variante exclusiva y cupón a usuario sin carrito previo, y sesión malformada no bloquea login', async () => {
+    // Invitado agrega 2 unidades de variante 11 (subtotal 9998 >= 5000) y aplica BIENVENIDA10
+    const guestRes = await request(app.getHttpServer())
+      .post('/api/v1/cart/items')
+      .send({ variantId: 11, quantity: 2 })
+      .expect(201);
+    const guestSession = guestRes.body.sessionId as string;
+
+    await request(app.getHttpServer())
+      .post('/api/v1/cart/coupon')
+      .set('X-Cart-Session', guestSession)
+      .send({ code: 'BIENVENIDA10' })
+      .expect(200);
+
+    // Usuario 42 (sin carrito previo) inicia sesión enviando cookie cart_session
+    const loginRes = await request(app.getHttpServer())
+      .post('/api/v1/auth/login')
+      .set('Cookie', [`cart_session=${guestSession}`])
+      .send({ email: 'ana@petshop.local', password: 'Password123!' })
+      .expect(200);
+
+    const accessToken = loginRes.body.accessToken as string;
+
+    // C3 + C4: variante exclusiva transferida (toInsert) y cupón válido conservado
+    const userCart = await request(app.getHttpServer())
+      .get('/api/v1/cart')
+      .set('Authorization', `Bearer ${accessToken}`)
+      .expect(200);
+
+    expect(userCart.body.items).toHaveLength(1);
+    expect(userCart.body.items[0].variantId).toBe(11);
+    expect(userCart.body.items[0].quantity).toBe(2);
+    expect(userCart.body.coupon?.code).toBe('BIENVENIDA10');
+    expect(userCart.body.discount).toBe(1000);
+
+    // Seguridad: X-Cart-Session malformado en login no bloquea la autenticación (200)
+    const loginWithBadSession = await request(app.getHttpServer())
+      .post('/api/v1/auth/login')
+      .set('X-Cart-Session', 'not-a-valid-session')
+      .send({ email: 'ana@petshop.local', password: 'Password123!' })
+      .expect(200);
+
+    expect(loginWithBadSession.body.user.id).toBe(42);
+  });
 });
