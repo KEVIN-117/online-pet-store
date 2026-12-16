@@ -59,6 +59,7 @@ model ProductVariant {
   price         Int
   previousPrice Int?
   stock         Int                @default(0)
+  cartItems     CartItem[]
   createdAt     DateTime           @default(now()) @onCreate(now())
   updatedAt     temporal.UpdatedAt
 }
@@ -83,6 +84,7 @@ model User {
   permissionVersion Int                @default(1)
   userRoles         UserRole[]
   refreshTokens     RefreshToken[]
+  cart              Cart?
   createdAt         DateTime           @default(now()) @onCreate(now())
   updatedAt         temporal.UpdatedAt
 }
@@ -143,4 +145,27 @@ model RefreshToken {
   expiresAt DateTime
   revokedAt DateTime?
   createdAt DateTime  @default(now()) @onCreate(now())
+}
+
+model Cart {
+  id        Int                @id @default(autoincrement())
+  userId    Int?               @unique
+  user      User?              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sessionId String?            @unique
+  items     CartItem[]
+  createdAt DateTime           @default(now()) @onCreate(now())
+  updatedAt temporal.UpdatedAt
+}
+
+model CartItem {
+  id        Int                @id @default(autoincrement())
+  cartId    Int
+  cart      Cart               @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  variantId Int
+  variant   ProductVariant     @relation(fields: [variantId], references: [id], onDelete: Cascade)
+  quantity  Int
+  createdAt DateTime           @default(now()) @onCreate(now())
+  updatedAt temporal.UpdatedAt
+
+  @@unique([cartId, variantId])
 }

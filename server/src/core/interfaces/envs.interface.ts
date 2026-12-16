@@ -17,4 +17,7 @@ export interface IEnvs {
   ARGON2_TIME_COST: number;
   ARGON2_PARALLELISM: number;
   CORS_ALLOWED_ORIGINS: string[];
+  SHIPPING_FLAT_RATE_CENTS: number;
+  SHIPPING_FREE_THRESHOLD_CENTS: number;
+  CART_SESSION_COOKIE_NAME: string;
 }

@@ -7,6 +7,7 @@ import { AppService } from './app.service';
 import { envs } from './core/config/envs';
 import { PrismaModule } from './core/prisma/prisma.module';
 import { AuthModule } from './modules/auth/auth.module';
+import { CartModule } from './modules/cart/cart.module';
 import { ProductsModule } from './modules/products/products.module';
 
 @Module({
@@ -19,6 +20,7 @@ import { ProductsModule } from './modules/products/products.module';
     ]),
     PrismaModule,
     AuthModule,
+    CartModule,
     ProductsModule,
     ServeStaticModule.forRoot({
       rootPath: join(__dirname, '..', 'public'),

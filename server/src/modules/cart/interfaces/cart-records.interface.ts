@@ -1,0 +1,47 @@
+export interface CartVariantRecord {
+  id: number;
+  productId: number;
+  productName: string;
+  productSlug: string;
+  productActive: boolean;
+  presentation: string;
+  sku: string;
+  price: number;
+  stock: number;
+  imageUrl: string | null;
+}
+
+export interface CartItemRecord {
+  id: number;
+  cartId: number;
+  variantId: number;
+  quantity: number;
+  variant: CartVariantRecord;
+}
+
+export interface CartRecord {
+  id: number;
+  userId: number | null;
+  sessionId: string | null;
+  items: CartItemRecord[];
+}
+
+export interface CartTotalsInputItem {
+  unitPrice: number;
+  quantity: number;
+}
+
+export interface CartShippingConfig {
+  discountCents: number;
+  shippingFlatRateCents: number;
+  shippingFreeThresholdCents: number;
+}
+
+export interface CartTotalsResult {
+  itemCount: number;
+  subtotal: number;
+  discount: number;
+  shipping: number;
+  freeShippingThreshold: number;
+  total: number;
+}
