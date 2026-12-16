@@ -83,8 +83,12 @@ export class OrdersService {
     }
 
     if (outcome.status === 'created') {
+      const itemCount = outcome.order.items.reduce(
+        (sum, item) => sum + item.quantity,
+        0,
+      );
       this.logger.log(
-        `Pedido creado orderId=${outcome.order.id} orderNumber=${outcome.order.orderNumber} userId=${userId} total=${outcome.order.total} items=${outcome.order.items.length}`,
+        `Pedido creado orderId=${outcome.order.id} orderNumber=${outcome.order.orderNumber} userId=${userId} total=${outcome.order.total} itemCount=${itemCount}`,
       );
     }
 

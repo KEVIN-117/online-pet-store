@@ -296,6 +296,17 @@ describe('Orders (/api/v1/orders) (e2e)', () => {
             permissions: ['orders:read:all'],
           };
         }
+        if (userId === 88) {
+          return {
+            id: 88,
+            name: 'Catalog Manager',
+            email: 'catalog@petshop.local',
+            active: true,
+            permissionVersion: 1,
+            roles: ['catalog_manager'],
+            permissions: ['products:read'],
+          };
+        }
         return null;
       }),
       revokeAllUserRefreshTokens: jest.fn(async () => undefined),
@@ -332,6 +343,7 @@ describe('Orders (/api/v1/orders) (e2e)', () => {
       .send(VALID_CHECKOUT_BODY)
       .expect(401);
     await request(app.getHttpServer()).get('/api/v1/orders').expect(401);
+    await request(app.getHttpServer()).get('/api/v1/orders/1').expect(401);
 
     // 403 sin permiso orders:create:own (order_manager solo lee)
     const managerToken = tokenService.signAccessToken({
@@ -344,10 +356,61 @@ describe('Orders (/api/v1/orders) (e2e)', () => {
       .send(VALID_CHECKOUT_BODY)
       .expect(403);
 
+    // 403 sin permiso orders:read:own ni orders:read:all (catalog_manager)
+    const catalogToken = tokenService.signAccessToken({
+      sub: 88,
+      permVersion: 1,
+    });
+    await request(app.getHttpServer())
+      .get('/api/v1/orders')
+      .set('Authorization', `Bearer ${catalogToken}`)
+      .expect(403);
+    await request(app.getHttpServer())
+      .get('/api/v1/orders/1')
+      .set('Authorization', `Bearer ${catalogToken}`)
+      .expect(403);
+
     const customerToken = tokenService.signAccessToken({
       sub: 10,
       permVersion: 1,
     });
+
+    // Validación de parámetros de consulta y path -> 422
+    await request(app.getHttpServer())
+      .get('/api/v1/orders?limit=49')
+      .set('Authorization', `Bearer ${customerToken}`)
+      .expect(422);
+    await request(app.getHttpServer())
+      .get('/api/v1/orders/abc')
+      .set('Authorization', `Bearer ${customerToken}`)
+      .expect(422);
+    await request(app.getHttpServer())
+      .get('/api/v1/orders/0')
+      .set('Authorization', `Bearer ${customerToken}`)
+      .expect(422);
+
+    // C2: campos requeridos de shippingAddress faltantes -> 422
+    const missingAddress = await request(app.getHttpServer())
+      .post('/api/v1/orders')
+      .set('Authorization', `Bearer ${customerToken}`)
+      .send({
+        shippingAddress: {
+          firstName: '',
+          lastName: 'Pérez',
+          email: 'correo-invalido',
+          phone: '123',
+          city: '',
+          address: 'ab',
+        },
+        paymentMethod: 'qr',
+        acceptTerms: true,
+      })
+      .expect(422);
+    const shippingErrors = missingAddress.body.errors
+      .shippingAddress as string[];
+    expect(shippingErrors.some((msg) => /nombre/i.test(msg))).toBe(true);
+    expect(shippingErrors.some((msg) => /correo/i.test(msg))).toBe(true);
+    expect(shippingErrors.some((msg) => /ciudad/i.test(msg))).toBe(true);
 
     // C2: acceptTerms false + paymentMethod inválido -> 422
     const invalidPayload = await request(app.getHttpServer())
@@ -543,5 +606,39 @@ describe('Orders (/api/v1/orders) (e2e)', () => {
       expect(res.body.errors.idempotencyKey[0]).toMatch(/1 y 128/);
     }
     expect(env.orders.size).toBe(0);
+  });
+
+  it('C6: Idempotency-Key es independiente entre usuarios distintos usando la misma clave', async () => {
+    const token10 = tokenService.signAccessToken({ sub: 10, permVersion: 1 });
+    const token20 = tokenService.signAccessToken({ sub: 20, permVersion: 1 });
+
+    env.carts.set(10, {
+      userId: 10,
+      couponId: null,
+      items: [{ variantId: 25, quantity: 1 }],
+    });
+    env.carts.set(20, {
+      userId: 20,
+      couponId: null,
+      items: [{ variantId: 25, quantity: 1 }],
+    });
+
+    const order10 = await request(app.getHttpServer())
+      .post('/api/v1/orders')
+      .set('Authorization', `Bearer ${token10}`)
+      .set('Idempotency-Key', 'shared-key-001')
+      .send(VALID_CHECKOUT_BODY)
+      .expect(201);
+
+    const order20 = await request(app.getHttpServer())
+      .post('/api/v1/orders')
+      .set('Authorization', `Bearer ${token20}`)
+      .set('Idempotency-Key', 'shared-key-001')
+      .send(VALID_CHECKOUT_BODY)
+      .expect(201);
+
+    expect(order10.body.id).not.toBe(order20.body.id);
+    expect(env.orders.size).toBe(2);
+    expect(env.variants.get(25)!.stock).toBe(3);
   });
 });

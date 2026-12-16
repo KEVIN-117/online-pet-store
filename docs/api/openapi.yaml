@@ -436,8 +436,18 @@ paths:
         variante ya no tiene stock suficiente devuelve `409` indicando qué producto falló.
       security:
         - BearerAuth: []
-        - CartSessionHeader: []
-        - CartSessionCookie: []
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: false
+          description: >-
+            Clave opcional (1–128 caracteres) única por intento de checkout y usuario para
+            evitar pedidos duplicados ante reintentos o red lenta.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 128
+            example: checkout-req-001
       requestBody:
         required: true
         content:

@@ -127,6 +127,7 @@ describe('OrdersService', () => {
     const logMessage = logSpy.mock.calls[0][0];
     expect(logMessage).toContain('orderId=42');
     expect(logMessage).toContain('orderNumber=PS-2026-000042');
+    expect(logMessage).toContain('itemCount=2');
     expect(logMessage).not.toContain('qr');
     expect(logMessage).not.toContain('ana@petshop.local');
     expect(logMessage).not.toContain('+591 70000000');
@@ -208,5 +209,21 @@ describe('OrdersService', () => {
       });
     }
     expect(dao.createOrderFromCart).not.toHaveBeenCalled();
+  });
+
+  it('responde 422 con errors.coupon cuando el cupón aplicado es inválido al confirmar', async () => {
+    dao.createOrderFromCart.mockResolvedValueOnce({
+      status: 'invalid_coupon',
+      message: 'El cupón está vencido.',
+    });
+
+    await expect(service.createOrder(10, makeValidDto())).rejects.toMatchObject(
+      {
+        response: {
+          statusCode: 422,
+          errors: { coupon: ['El cupón está vencido.'] },
+        },
+      },
+    );
   });
 });
