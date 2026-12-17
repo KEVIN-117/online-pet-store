@@ -83,4 +83,19 @@ describe("getHomePageData", () => {
     expect(fetchMock).toHaveBeenCalled();
     expect(result).toEqual({ petTypes: [], bestsellers: [] });
   });
+
+  it("degrada a petTypes vacío si data trae elementos inválidos", async () => {
+    process.env.NEXT_PUBLIC_API_URL = "http://api.petshop.test";
+    vi.spyOn(globalThis, "fetch").mockImplementation(
+      async () =>
+        new Response(JSON.stringify({ data: [null] }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
+    );
+
+    const result = await getHomePageData();
+
+    expect(result.petTypes).toEqual([]);
+  });
 });

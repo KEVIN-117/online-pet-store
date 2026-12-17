@@ -43,7 +43,12 @@ describe("catalog API resources", () => {
     );
 
     const response = await listProducts(
-      { pet_type: "perro", precio_min: 1000, in_stock: true, sort: "bestsellers" },
+      {
+        pet_type: "perro",
+        precio_min: 1000,
+        in_stock: true,
+        sort: "bestsellers",
+      },
       { fetchImpl: fetchMock },
     );
 
@@ -101,18 +106,21 @@ describe("catalog API resources", () => {
     ["sin data", {}],
     ["data no es array", { data: "x" }],
     ["no es un objeto", [1, 2]],
-  ])("listPetTypes lanza InvalidResponse si el JSON %s", async (_name, body) => {
-    const fetchMock = vi
-      .fn<typeof fetch>()
-      .mockResolvedValue(jsonResponse(body));
+  ])(
+    "listPetTypes lanza InvalidResponse si el JSON %s",
+    async (_name, body) => {
+      const fetchMock = vi
+        .fn<typeof fetch>()
+        .mockResolvedValue(jsonResponse(body));
 
-    const error = await listPetTypes({ fetchImpl: fetchMock }).catch(
-      (e: unknown) => e,
-    );
+      const error = await listPetTypes({ fetchImpl: fetchMock }).catch(
+        (e: unknown) => e,
+      );
 
-    expect(error).toBeInstanceOf(ApiError);
-    expect(error).toMatchObject({ error: "InvalidResponse" });
-  });
+      expect(error).toBeInstanceOf(ApiError);
+      expect(error).toMatchObject({ error: "InvalidResponse" });
+    },
+  );
 
   it("listPetTypes lanza InvalidResponse si el servidor responde HTML con 200", async () => {
     const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
@@ -151,5 +159,55 @@ describe("catalog API resources", () => {
     await expect(
       listCategories(undefined, { fetchImpl: fetchMock }),
     ).rejects.toMatchObject({ error: "InvalidResponse" });
+  });
+  it.each([
+    ["null", null],
+    ["sin active", { id: 1, name: "Perros", slug: "perro" }],
+    [
+      "id como string",
+      { id: "1", name: "Perros", slug: "perro", active: true },
+    ],
+  ])(
+    "listPetTypes lanza InvalidResponse si un elemento es %s",
+    async (_n, item) => {
+      const fetchMock = vi
+        .fn<typeof fetch>()
+        .mockResolvedValue(jsonResponse({ data: [item] }));
+
+      await expect(
+        listPetTypes({ fetchImpl: fetchMock }),
+      ).rejects.toMatchObject({
+        error: "InvalidResponse",
+      });
+    },
+  );
+
+  it.each([
+    ["null", null],
+    ["sin petTypeId", { id: 4, name: "Alimento", slug: "alimento" }],
+  ])(
+    "listCategories lanza InvalidResponse si un elemento es %s",
+    async (_n, item) => {
+      const fetchMock = vi
+        .fn<typeof fetch>()
+        .mockResolvedValue(jsonResponse({ data: [item] }));
+
+      await expect(
+        listCategories(undefined, { fetchImpl: fetchMock }),
+      ).rejects.toMatchObject({ error: "InvalidResponse" });
+    },
+  );
+
+  it("propaga el status real de la respuesta en el ApiError", async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(JSON.stringify({ data: "x" }), {
+        status: 201,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+
+    await expect(listPetTypes({ fetchImpl: fetchMock })).rejects.toMatchObject({
+      statusCode: 201,
+    });
   });
 });
