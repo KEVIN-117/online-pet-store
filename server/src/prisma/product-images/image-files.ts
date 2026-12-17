@@ -134,6 +134,19 @@ export async function convertRawImages(
   const rawFiles = (await listFiles(rawDir)).filter((name) =>
     RAW_EXTENSIONS.has(parse(name).ext.toLowerCase()),
   );
+  const byBaseName = new Map<string, string[]>();
+  for (const name of rawFiles) {
+    const base = parse(name).name;
+    byBaseName.set(base, [...(byBaseName.get(base) ?? []), name]);
+  }
+  const duplicates = [...byBaseName.values()].filter((n) => n.length > 1);
+  if (duplicates.length > 0) {
+    throw new Error(
+      `orígenes duplicados en raw/ (mismo nombre base): ${duplicates
+        .map((names) => names.join(', '))
+        .join('; ')}`,
+    );
+  }
   const results: ImageConversionResult[] = [];
   await mkdir(dir, { recursive: true });
 

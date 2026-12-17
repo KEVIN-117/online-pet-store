@@ -37,5 +37,5 @@ Para regenerar una imagen: reemplazar su archivo en `raw/` (el WebP se rehace po
 - Las URLs de Figma son temporales: cada imagen se descarga al generarla.
 - Cada `generate_image` consume créditos; se valida con una muestra antes de generar las 66.
 - La revisión visual (sin logos, texto ni personas) sigue siendo manual; la IA puede inventar texto en empaques.
-- `sharp` es una `devDependency` del server (binarios nativos); no entra en la imagen de producción si el build no instala devDependencies.
+- `sharp` es una `devDependency` del server (binarios nativos); hoy sí entra en la imagen de producción: `server/Dockerfile` corre `bun install --frozen-lockfile` sin `--production`. Separar build y runtime (multi-stage o `--production` en la etapa final) queda como seguimiento fuera de este issue.
 - Subir las imágenes al bucket y cambiar las URLs del seed quedan en issues aparte.

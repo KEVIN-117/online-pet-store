@@ -33,3 +33,10 @@ export interface ImageConversionResult {
   quality: number;
   bytes: number;
 }
+
+export interface CategoryPromptTemplate {
+  /** Qué tipo de objeto es, para dar contexto al modelo de imagen. */
+  kind: string;
+  /** Qué mostrar en el primer plano de la vista 2. */
+  detail: string;
+}

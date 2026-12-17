@@ -1,16 +1,10 @@
 import { SEED_BRANDS, SEED_PRODUCTS } from '../seed-data';
 import type { SeedProduct } from '../interfaces/seed.interface';
 import type {
+  CategoryPromptTemplate,
   ImageViewPosition,
   ProductImageManifestEntry,
 } from './interfaces/product-images.interface';
-
-interface CategoryPromptTemplate {
-  /** Qué tipo de objeto es, para dar contexto al modelo de imagen. */
-  kind: string;
-  /** Qué mostrar en el primer plano de la vista 2. */
-  detail: string;
-}
 
 const CATEGORY_TEMPLATES: Readonly<Record<string, CategoryPromptTemplate>> = {
   'alimento-perros': {
@@ -62,6 +56,10 @@ const CATEGORY_TEMPLATES: Readonly<Record<string, CategoryPromptTemplate>> = {
     detail: 'the hay strands or the surface and structure of the wheel',
   },
 };
+
+export function hasCategoryTemplate(categorySlug: string): boolean {
+  return categorySlug in CATEGORY_TEMPLATES;
+}
 
 const FALLBACK_TEMPLATE: CategoryPromptTemplate = {
   kind: 'a pet care product',

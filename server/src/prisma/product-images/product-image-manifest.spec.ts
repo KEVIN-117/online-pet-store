@@ -1,5 +1,8 @@
 import { SEED_BRANDS, SEED_PRODUCTS } from '../seed-data';
-import { buildProductImageManifest } from './product-image-manifest';
+import {
+  buildProductImageManifest,
+  hasCategoryTemplate,
+} from './product-image-manifest';
 
 describe('buildProductImageManifest', () => {
   const manifest = buildProductImageManifest();
@@ -47,6 +50,9 @@ describe('buildProductImageManifest', () => {
   });
 
   it('cada categoría del seed tiene plantilla y la vista 2 difiere de la 1', () => {
+    for (const product of SEED_PRODUCTS) {
+      expect(hasCategoryTemplate(product.categorySlug)).toBe(true);
+    }
     for (let i = 0; i < manifest.length; i += 2) {
       expect(manifest[i].prompt).not.toBe(manifest[i + 1].prompt);
     }

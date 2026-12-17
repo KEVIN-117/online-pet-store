@@ -1,5 +1,13 @@
 import { existsSync } from 'fs';
-import { mkdir, mkdtemp, readdir, rm, stat, writeFile } from 'fs/promises';
+import {
+  mkdir,
+  mkdtemp,
+  readdir,
+  rm,
+  stat,
+  utimes,
+  writeFile,
+} from 'fs/promises';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import sharp from 'sharp';
@@ -124,9 +132,43 @@ describe('image-files', () => {
     await convertRawImages(dir);
     const future = new Date(Date.now() + 60_000);
     await writeFile(rawFile, await solid(300, 300, 'png'));
-    const { utimes } = await import('fs/promises');
     await utimes(rawFile, future, future);
     const again = await convertRawImages(dir);
     expect(again).toHaveLength(1);
+  });
+
+  it('baja la calidad hasta entrar en maxBytes', async () => {
+    const rawDir = join(dir, 'raw');
+    await mkdir(rawDir);
+    await writeFile(
+      join(rawDir, 'q-1.png'),
+      await solid(1024, 1024, 'png', true),
+    );
+    const limits = { maxDimension: 1024, maxBytes: 150 * 1024 };
+    const [result] = await convertRawImages(dir, limits);
+    expect(result.quality).toBeLessThan(90);
+    expect(result.bytes).toBeLessThanOrEqual(limits.maxBytes);
+  });
+
+  it('falla si no se logra comprimir al límite', async () => {
+    const rawDir = join(dir, 'raw');
+    await mkdir(rawDir);
+    await writeFile(
+      join(rawDir, 'q-1.png'),
+      await solid(512, 512, 'png', true),
+    );
+    await expect(
+      convertRawImages(dir, { maxDimension: 512, maxBytes: 10 }),
+    ).rejects.toThrow();
+  });
+
+  it('falla listando orígenes con el mismo nombre base', async () => {
+    const rawDir = join(dir, 'raw');
+    await mkdir(rawDir);
+    await writeFile(join(rawDir, 'foo-1.png'), await solid(64, 64, 'png'));
+    await writeFile(join(rawDir, 'foo-1.jpg'), await solid(64, 64, 'png'));
+    await expect(convertRawImages(dir)).rejects.toThrow(
+      /foo-1\.jpg.*foo-1\.png|foo-1\.png.*foo-1\.jpg/,
+    );
   });
 });
