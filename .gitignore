@@ -7,3 +7,6 @@
 .env.local
 .env.*.local
 !.env.example
+
+# Imágenes de catálogo generadas con IA (ARQ-008)
+assets/products/
