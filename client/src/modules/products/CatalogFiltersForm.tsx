@@ -40,6 +40,24 @@ export function CatalogFiltersForm({
   const [onSale, setOnSale] = useState(Boolean(filters.on_sale));
   const [priceError, setPriceError] = useState<string | undefined>(undefined);
 
+  function handlePetTypeToggle(slug: string, isCurrentlyChecked: boolean) {
+    const nextPetType = isCurrentlyChecked ? "" : slug;
+    setSelectedPetType(nextPetType);
+    if (selectedCategory && nextPetType) {
+      const targetPet = petTypes.find((pet) => pet.slug === nextPetType);
+      const currentCategory = categories.find(
+        (cat) => cat.slug === selectedCategory,
+      );
+      if (
+        targetPet &&
+        currentCategory &&
+        currentCategory.petTypeId !== targetPet.id
+      ) {
+        setSelectedCategory("");
+      }
+    }
+  }
+
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
@@ -95,15 +113,13 @@ export function CatalogFiltersForm({
               <label
                 key={pet.id}
                 htmlFor={id}
-                className="flex min-h-touch cursor-pointer items-center gap-2.5 text-small text-ink sm:min-h-8"
+                className="flex min-h-touch cursor-pointer items-center gap-2.5 text-small text-ink"
               >
                 <input
                   id={id}
                   type="checkbox"
                   checked={checked}
-                  onChange={() =>
-                    setSelectedPetType(checked ? "" : pet.slug)
-                  }
+                  onChange={() => handlePetTypeToggle(pet.slug, checked)}
                   className="h-4.5 w-4.5 accent-primary"
                 />
                 <span>{pet.name}</span>
@@ -125,7 +141,7 @@ export function CatalogFiltersForm({
               <label
                 key={category.id}
                 htmlFor={id}
-                className="flex min-h-touch cursor-pointer items-center gap-2.5 text-small text-ink sm:min-h-8"
+                className="flex min-h-touch cursor-pointer items-center gap-2.5 text-small text-ink"
               >
                 <input
                   id={id}
@@ -196,7 +212,7 @@ export function CatalogFiltersForm({
         </legend>
         <label
           htmlFor="filter-in-stock"
-          className="flex min-h-touch cursor-pointer items-center gap-2.5 text-small text-ink sm:min-h-8"
+          className="flex min-h-touch cursor-pointer items-center gap-2.5 text-small text-ink"
         >
           <input
             id="filter-in-stock"
@@ -209,7 +225,7 @@ export function CatalogFiltersForm({
         </label>
         <label
           htmlFor="filter-on-sale"
-          className="flex min-h-touch cursor-pointer items-center gap-2.5 text-small text-ink sm:min-h-8"
+          className="flex min-h-touch cursor-pointer items-center gap-2.5 text-small text-ink"
         >
           <input
             id="filter-on-sale"

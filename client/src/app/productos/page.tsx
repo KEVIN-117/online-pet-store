@@ -40,6 +40,7 @@ export default async function ProductsPage({
   return (
     <div className="flex min-h-screen flex-col bg-background text-ink">
       <Header
+        key={filters.q ?? ""}
         cartCount={0}
         searchDefaultValue={filters.q ?? ""}
         categories={headerCategories}

@@ -14,6 +14,7 @@ export interface CatalogSortSelectProps {
 const SORT_OPTIONS: ReadonlyArray<{ value: CatalogSortOption; label: string }> =
   [
     { value: "relevance", label: "Más relevantes" },
+    { value: "bestsellers", label: "Más vendidos" },
     { value: "price_asc", label: "Precio: menor a mayor" },
     { value: "price_desc", label: "Precio: mayor a menor" },
     { value: "rating_desc", label: "Mejor valorados" },

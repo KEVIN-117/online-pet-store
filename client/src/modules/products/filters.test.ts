@@ -56,6 +56,20 @@ describe("parseCatalogSearchParams", () => {
       "El precio mínimo no puede ser mayor que el precio máximo.",
     );
   });
+
+  it("ignora parámetros con valores inválidos o fuera de dominio", () => {
+    const result = parseCatalogSearchParams({
+      sort: "unknown_sort",
+      page: "0",
+      precio_min: "-10",
+      precio_max: "abc",
+      in_stock: "false",
+      on_sale: "yes",
+    });
+
+    expect(result.priceRangeError).toBeUndefined();
+    expect(result.filters).toEqual({});
+  });
 });
 
 describe("buildCatalogUrl", () => {

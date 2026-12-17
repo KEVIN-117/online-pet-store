@@ -65,4 +65,22 @@ describe("CatalogFiltersForm", () => {
     );
     expect(pushMock).toHaveBeenCalledTimes(0);
   });
+
+  it("limpia la categoría incompatible al cambiar el tipo de mascota", async () => {
+    const user = userEvent.setup();
+
+    render(
+      <CatalogFiltersForm
+        filters={{ pet_type: "perro", category: "alimento" }}
+        petTypes={PET_TYPES}
+        categories={CATEGORIES}
+      />,
+    );
+
+    await user.click(screen.getByLabelText("Gatos"));
+    await user.click(screen.getByRole("button", { name: "Aplicar filtros" }));
+
+    expect(pushMock).toHaveBeenCalledTimes(1);
+    expect(pushMock).toHaveBeenCalledWith("/productos?pet_type=gato");
+  });
 });

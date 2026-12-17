@@ -47,8 +47,9 @@ function getCatalogHeading(
 
 function getPageNumbers(currentPage: number, totalPages: number): number[] {
   if (totalPages <= 1) return [];
-  const start = Math.max(1, currentPage - 2);
-  const end = Math.min(totalPages, currentPage + 2);
+  const clampedPage = Math.max(1, Math.min(currentPage, totalPages));
+  const start = Math.max(1, clampedPage - 2);
+  const end = Math.min(totalPages, clampedPage + 2);
   const pages: number[] = [];
   for (let page = start; page <= end; page += 1) {
     pages.push(page);
@@ -79,7 +80,7 @@ export function CatalogView({
       >
         <Link
           href="/"
-          className="rounded-sm hover:text-primary focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary-light"
+          className="inline-flex min-h-touch items-center rounded-sm hover:text-primary focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary-light"
         >
           Inicio
         </Link>
@@ -136,7 +137,7 @@ export function CatalogView({
                   key={chip.key}
                   href={chip.removeHref}
                   aria-label={`Quitar filtro ${chip.label}`}
-                  className="inline-flex min-h-touch items-center gap-1.5 rounded-pill bg-primary-light px-3 py-1 text-label font-semibold text-primary-dark transition-colors hover:bg-primary hover:text-surface focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary-dark sm:min-h-8"
+                  className="inline-flex min-h-touch items-center gap-1.5 rounded-pill bg-primary-light px-3 py-1 text-label font-semibold text-primary-dark transition-colors hover:bg-primary hover:text-surface focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary-dark"
                 >
                   <span>{chip.label}</span>
                   <X className="h-3.5 w-3.5" aria-hidden="true" />
@@ -196,7 +197,9 @@ export function CatalogView({
             >
               {currentPage > 1 ? (
                 <Link
-                  href={buildCatalogUrl(filters, { page: currentPage - 1 })}
+                  href={buildCatalogUrl(filters, {
+                    page: Math.min(currentPage - 1, meta.totalPages),
+                  })}
                   aria-label="Página anterior"
                   className="inline-flex h-touch min-h-touch items-center justify-center rounded-sm border border-border bg-surface px-4 text-small font-semibold text-ink hover:bg-sand focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary-light"
                 >

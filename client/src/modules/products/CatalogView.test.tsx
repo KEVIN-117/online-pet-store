@@ -96,4 +96,27 @@ describe("CatalogView", () => {
       screen.getByRole("link", { name: "Limpiar filtros" }),
     ).toHaveAttribute("href", "/productos");
   });
+
+  it("mantiene visible la paginación cuando la página solicitada supera totalPages", () => {
+    render(
+      <CatalogView
+        filters={{ page: 99 }}
+        petTypes={PET_TYPES}
+        categories={CATEGORIES}
+        products={[]}
+        meta={{ total: 36, page: 99, limit: 12, totalPages: 3 }}
+      />,
+    );
+
+    expect(
+      screen.getByRole("navigation", { name: "Paginación" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Página 3" })).toHaveAttribute(
+      "href",
+      "/productos?page=3",
+    );
+    expect(
+      screen.getByRole("link", { name: "Página anterior" }),
+    ).toHaveAttribute("href", "/productos?page=3");
+  });
 });
