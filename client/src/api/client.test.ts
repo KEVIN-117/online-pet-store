@@ -142,6 +142,35 @@ describe("apiRequest", () => {
     }
   });
 
+  it("lanza ApiError InvalidResponse cuando una respuesta 2xx no es JSON", async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response("<!doctype html><html></html>", {
+        status: 200,
+        headers: { "Content-Type": "text/html; charset=utf-8" },
+      }),
+    );
+
+    const error = await apiRequest("/api/v1/pet-types", {
+      fetchImpl: fetchMock,
+    }).catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({
+      statusCode: 200,
+      error: "InvalidResponse",
+    });
+  });
+
+  it("devuelve undefined en una respuesta 2xx vacía sin content-type JSON", async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response("", { status: 200, headers: { "Content-Type": "text/plain" } }),
+    );
+
+    await expect(
+      apiRequest("/api/v1/ping", { fetchImpl: fetchMock }),
+    ).resolves.toBeUndefined();
+  });
+
   it("devuelve undefined cuando el servidor responde 204 No Content", async () => {
     const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
       new Response(null, { status: 204 }),

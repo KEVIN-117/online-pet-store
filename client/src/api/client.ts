@@ -99,7 +99,16 @@ async function readResponseBody(response: Response): Promise<unknown> {
   }
 
   const text = await response.text();
-  return text.trim() ? text : undefined;
+  if (!text.trim()) return undefined;
+  if (response.ok) {
+    throw new ApiError(
+      response.status,
+      "Invalid JSON response",
+      "InvalidResponse",
+      text,
+    );
+  }
+  return text;
 }
 
 export async function apiRequest<TResponse, TQuery extends object = QueryParams>(
