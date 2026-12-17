@@ -1,6 +1,8 @@
 import { apiRequest, type ApiCallContext } from "../client";
 import type { operations } from "../generated/schema";
 
+export type OrderId =
+  operations["getOrderById"]["parameters"]["path"]["orderId"];
 export type CreateOrderBody =
   operations["createOrder"]["requestBody"]["content"]["application/json"];
 export type CreateOrderResponse =
@@ -36,11 +38,11 @@ export function listOrders(
 }
 
 export function getOrderById(
-  orderId: string,
+  orderId: OrderId,
   context?: ApiCallContext,
 ): Promise<OrderDetailResponse> {
   return apiRequest<OrderDetailResponse>(
-    `/api/v1/orders/${encodeURIComponent(orderId)}`,
+    `/api/v1/orders/${encodeURIComponent(String(orderId))}`,
     {
       ...context,
       method: "GET",

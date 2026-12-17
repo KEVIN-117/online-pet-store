@@ -25,20 +25,32 @@ export class ApiError extends Error {
 }
 
 export class UnauthorizedError extends ApiError {
-  constructor(message = "No autorizado", details?: unknown) {
-    super(401, message, "Unauthorized", details);
+  constructor(
+    message = "No autorizado",
+    details?: unknown,
+    error = "Unauthorized",
+  ) {
+    super(401, message, error, details);
   }
 }
 
 export class ForbiddenError extends ApiError {
-  constructor(message = "Acceso denegado", details?: unknown) {
-    super(403, message, "Forbidden", details);
+  constructor(
+    message = "Acceso denegado",
+    details?: unknown,
+    error = "Forbidden",
+  ) {
+    super(403, message, error, details);
   }
 }
 
 export class NotFoundError extends ApiError {
-  constructor(message = "Recurso no encontrado", details?: unknown) {
-    super(404, message, "Not Found", details);
+  constructor(
+    message = "Recurso no encontrado",
+    details?: unknown,
+    error = "Not Found",
+  ) {
+    super(404, message, error, details);
   }
 }
 
@@ -90,13 +102,13 @@ export function parseApiError(statusCode: number, body: unknown): ApiError {
       : undefined;
 
   if (statusCode === 401) {
-    return new UnauthorizedError(message, body);
+    return new UnauthorizedError(message, body, errorLabel);
   }
   if (statusCode === 403) {
-    return new ForbiddenError(message, body);
+    return new ForbiddenError(message, body, errorLabel);
   }
   if (statusCode === 404) {
-    return new NotFoundError(message, body);
+    return new NotFoundError(message, body, errorLabel);
   }
   if (statusCode === 422) {
     const fieldErrors = isRecord(body) ? extractFieldErrors(body.errors) : {};

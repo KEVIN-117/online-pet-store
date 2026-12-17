@@ -50,9 +50,9 @@ describe("catalog API resources", () => {
 
   it("codifica el slug al consultar GET /api/v1/products/{slug}", async () => {
     const mockDetail = {
-      id: "prod-1",
-      name: "Alimento perro",
-      slug: "alimento-perro",
+      id: 1,
+      name: "Alimento perro 3 kg",
+      slug: "alimento perro/3kg",
     };
     const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
       new Response(JSON.stringify(mockDetail), {
@@ -61,14 +61,15 @@ describe("catalog API resources", () => {
       }),
     );
 
-    const response = await getProductBySlug("alimento-perro", {
+    const response = await getProductBySlug("alimento perro/3kg", {
       fetchImpl: fetchMock,
     });
 
-    expect(response.slug).toBe("alimento-perro");
+    expect(response.id).toBe(1);
+    expect(response.slug).toBe("alimento perro/3kg");
     const [calledUrl] = fetchMock.mock.calls[0];
     expect(calledUrl).toBe(
-      "http://api.petshop.test/api/v1/products/alimento-perro",
+      "http://api.petshop.test/api/v1/products/alimento%20perro%2F3kg",
     );
   });
 });

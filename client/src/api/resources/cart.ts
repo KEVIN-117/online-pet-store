@@ -1,6 +1,8 @@
 import { apiRequest, type ApiCallContext } from "../client";
 import type { operations } from "../generated/schema";
 
+export type CartItemId =
+  operations["updateCartItem"]["parameters"]["path"]["itemId"];
 export type CartResponse =
   operations["getCart"]["responses"][200]["content"]["application/json"];
 export type AddCartItemBody =
@@ -39,12 +41,12 @@ export function addCartItem(
 }
 
 export function updateCartItem(
-  itemId: string,
+  itemId: CartItemId,
   body: UpdateCartItemBody,
   context?: ApiCallContext,
 ): Promise<UpdateCartItemResponse> {
   return apiRequest<UpdateCartItemResponse>(
-    `/api/v1/cart/items/${encodeURIComponent(itemId)}`,
+    `/api/v1/cart/items/${encodeURIComponent(String(itemId))}`,
     {
       ...context,
       method: "PATCH",
@@ -54,11 +56,11 @@ export function updateCartItem(
 }
 
 export function removeCartItem(
-  itemId: string,
+  itemId: CartItemId,
   context?: ApiCallContext,
 ): Promise<RemoveCartItemResponse> {
   return apiRequest<RemoveCartItemResponse>(
-    `/api/v1/cart/items/${encodeURIComponent(itemId)}`,
+    `/api/v1/cart/items/${encodeURIComponent(String(itemId))}`,
     {
       ...context,
       method: "DELETE",

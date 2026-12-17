@@ -1,4 +1,4 @@
-import { parseApiError } from "./errors";
+import { ApiError, parseApiError } from "./errors";
 
 export type QueryParamValue = string | number | boolean | null | undefined;
 export type QueryParams = Record<string, QueryParamValue>;
@@ -23,14 +23,15 @@ export interface ApiRequestOptions<TQuery extends object = QueryParams>
 }
 
 export function getApiBaseUrl(): string {
-  const rawUrl = process.env.API_URL ?? process.env.NEXT_PUBLIC_API_URL;
-  if (!rawUrl || !rawUrl.trim()) {
+  const rawUrl =
+    process.env.API_URL?.trim() || process.env.NEXT_PUBLIC_API_URL?.trim();
+  if (!rawUrl) {
     throw new Error(
       "API base URL is not configured. Define API_URL or NEXT_PUBLIC_API_URL.",
     );
   }
 
-  return rawUrl.trim().replace(/\/+$/, "");
+  return rawUrl.replace(/\/+$/, "");
 }
 
 function buildUrl(path: string, query?: object): string {
@@ -82,7 +83,19 @@ async function readResponseBody(response: Response): Promise<unknown> {
   if (contentType.includes("application/json")) {
     const text = await response.text();
     if (!text.trim()) return undefined;
-    return JSON.parse(text) as unknown;
+    try {
+      return JSON.parse(text) as unknown;
+    } catch {
+      if (!response.ok) {
+        return text;
+      }
+      throw new ApiError(
+        response.status,
+        "Invalid JSON response",
+        "InvalidResponse",
+        text,
+      );
+    }
   }
 
   const text = await response.text();
