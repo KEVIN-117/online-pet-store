@@ -28,7 +28,10 @@ function normalizeStarRating(rating: number): number {
 
 export function ProductDetailView({ product }: ProductDetailViewProps) {
   const stars = normalizeStarRating(product.rating);
-  const primarySku = product.variants[0]?.sku ?? "—";
+  const defaultVariant =
+    product.variants.find((variant) => variant.disponible && variant.stock > 0) ??
+    product.variants[0];
+  const primarySku = defaultVariant?.sku ?? "—";
   const relatedProducts = product.related.slice(0, 4);
 
   return (
@@ -57,7 +60,11 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
       </nav>
 
       <div className="mt-6 grid grid-cols-1 gap-10 lg:grid-cols-2 lg:gap-12">
-        <ProductGallery productName={product.name} images={product.images} />
+        <ProductGallery
+          key={product.id}
+          productName={product.name}
+          images={product.images}
+        />
 
         <div className="flex flex-col gap-5">
           <div>
@@ -90,6 +97,7 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
           ) : null}
 
           <ProductPurchasePanel
+            key={product.id}
             productName={product.name}
             variants={product.variants}
           />

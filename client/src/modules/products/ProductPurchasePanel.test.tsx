@@ -118,4 +118,55 @@ describe("ProductPurchasePanel", () => {
     expect(status).toHaveTextContent("Agregado (1 × 2)");
     expect(mockAction).toHaveBeenCalledTimes(1);
   });
+
+  it("acota la cantidad al stock de la nueva variante seleccionada", async () => {
+    const user = userEvent.setup();
+
+    render(
+      <ProductPurchasePanel
+        productName="Alimento seco adulto"
+        variants={THREE_VARIANTS}
+      />,
+    );
+
+    const increaseButton = screen.getByRole("button", {
+      name: /aumentar cantidad/i,
+    });
+    await user.click(increaseButton);
+    await user.click(increaseButton);
+    await user.click(increaseButton);
+    expect(screen.getByText("4")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "7,5 kg" }));
+
+    expect(screen.getByText("3")).toBeInTheDocument();
+  });
+
+  it("muestra alerta accesible cuando la Server Action devuelve error", async () => {
+    const user = userEvent.setup();
+    const mockAction = vi.fn<
+      (
+        prevState: AddToCartActionState,
+        formData: FormData,
+      ) => Promise<AddToCartActionState>
+    >(async () => ({
+      status: "error",
+      message: "La cantidad supera el stock disponible.",
+    }));
+
+    render(
+      <ProductPurchasePanel
+        productName="Alimento seco adulto"
+        variants={THREE_VARIANTS}
+        action={mockAction}
+      />,
+    );
+
+    await user.click(
+      screen.getByRole("button", { name: /agregar al carrito/i }),
+    );
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("La cantidad supera el stock disponible.");
+  });
 });

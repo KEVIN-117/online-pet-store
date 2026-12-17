@@ -68,7 +68,7 @@ describe("addToCartAction", () => {
     cookieStoreMock.get.mockImplementation((name: string) =>
       name === "cart_session" ? { value: "existing-session-id" } : undefined,
     );
-    vi.spyOn(cartApi, "addCartItem").mockRejectedValue(
+    const spy = vi.spyOn(cartApi, "addCartItem").mockRejectedValue(
       new ValidationError("Validation failed", {
         quantity: ["La cantidad supera el stock disponible."],
       }),
@@ -80,6 +80,11 @@ describe("addToCartAction", () => {
 
     const result = await addToCartAction({ status: "idle" }, formData);
 
+    expect(spy).toHaveBeenCalledWith(
+      { variantId: 25, quantity: 10 },
+      { cartSession: "existing-session-id" },
+    );
+    expect(cookieStoreMock.set).toHaveBeenCalledTimes(0);
     expect(result.status).toBe("error");
     expect(result.message).toBe("La cantidad supera el stock disponible.");
   });
