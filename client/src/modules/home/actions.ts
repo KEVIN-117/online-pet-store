@@ -7,6 +7,7 @@ export interface NewsletterActionState {
   status: "idle" | "success" | "error";
   message?: string;
   fieldError?: string;
+  email?: string;
 }
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -22,6 +23,7 @@ export async function subscribeNewsletterAction(
     return {
       status: "error",
       fieldError: "Ingresa un correo electrónico válido.",
+      email,
     };
   }
 
@@ -30,6 +32,7 @@ export async function subscribeNewsletterAction(
     return {
       status: "success",
       message: "¡Gracias por suscribirte! Pronto recibirás nuestras ofertas.",
+      email: "",
     };
   } catch (error) {
     if (error instanceof ValidationError) {
@@ -40,6 +43,7 @@ export async function subscribeNewsletterAction(
       return {
         status: "error",
         fieldError: firstFieldError,
+        email,
       };
     }
 
@@ -47,6 +51,7 @@ export async function subscribeNewsletterAction(
       status: "error",
       fieldError:
         "No pudimos registrar tu correo. Intenta nuevamente en unos minutos.",
+      email,
     };
   }
 }

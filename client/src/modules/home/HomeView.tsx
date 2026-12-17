@@ -40,6 +40,29 @@ const BENEFITS = [
   },
 ] as const;
 
+const ALLOWED_IMAGE_PROTOCOLS = new Set(["https:", "http:"]);
+
+function resolveSafeImageUrl(url?: string | null): string | undefined {
+  if (!url) return undefined;
+  const trimmed = url.trim();
+  if (!trimmed) return undefined;
+  if (trimmed.startsWith("/")) return trimmed;
+  try {
+    const parsed = new URL(trimmed);
+    if (!ALLOWED_IMAGE_PROTOCOLS.has(parsed.protocol)) return undefined;
+    if (
+      parsed.protocol === "http:" &&
+      parsed.hostname !== "localhost" &&
+      parsed.hostname !== "127.0.0.1"
+    ) {
+      return undefined;
+    }
+    return parsed.toString();
+  } catch {
+    return undefined;
+  }
+}
+
 export function HomeView({ petTypes, bestsellers }: HomeViewProps) {
   const activePetTypes = petTypes.filter((petType) => petType.active);
 
@@ -61,14 +84,14 @@ export function HomeView({ petTypes, bestsellers }: HomeViewProps) {
             <div className="flex flex-wrap gap-3">
               <Link
                 href="/productos"
-                className="inline-flex h-button min-h-touch items-center gap-2 rounded-lg bg-primary px-7 text-body font-bold text-surface transition-colors hover:bg-primary-dark focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary-light"
+                className="inline-flex h-button min-h-touch items-center gap-2 rounded-lg bg-primary px-7 text-body font-bold text-surface transition-colors hover:bg-primary-dark focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary-dark focus-visible:ring-offset-2 focus-visible:ring-offset-primary-light"
               >
                 <span>Comprar ahora</span>
                 <ChevronRight className="h-4 w-4" aria-hidden="true" />
               </Link>
               <Link
                 href="/productos?on_sale=true"
-                className="inline-flex h-button min-h-touch items-center rounded-lg border border-border bg-surface px-7 text-body font-bold text-ink transition-colors hover:bg-sand focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary-light"
+                className="inline-flex h-button min-h-touch items-center rounded-lg border border-border bg-surface px-7 text-body font-bold text-ink transition-colors hover:bg-sand focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary-dark focus-visible:ring-offset-2 focus-visible:ring-offset-primary-light"
               >
                 Ver ofertas
               </Link>
@@ -166,7 +189,7 @@ export function HomeView({ petTypes, bestsellers }: HomeViewProps) {
                 previousPriceCents={product.previousPrice ?? undefined}
                 rating={Math.round(product.rating / 100)}
                 stock={product.inStock ? 1 : 0}
-                imageUrl={product.primaryImage?.url}
+                imageUrl={resolveSafeImageUrl(product.primaryImage?.url)}
                 imageAlt={product.primaryImage?.alt ?? product.name}
                 badge={
                   product.discountPercent > 0

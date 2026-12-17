@@ -40,13 +40,14 @@ export function NewsletterForm({
             name="email"
             type="email"
             autoComplete="email"
+            defaultValue={state.email ?? ""}
             placeholder="tu@correo.com"
             aria-invalid={hasError ? "true" : undefined}
             aria-describedby={hasError ? errorId : undefined}
             className={
               hasError
-                ? "h-button min-h-touch w-full rounded-lg border border-accent bg-surface px-4 text-body text-ink placeholder:text-muted focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary-light"
-                : "h-button min-h-touch w-full rounded-lg border border-border bg-surface px-4 text-body text-ink placeholder:text-muted focus-visible:border-primary focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary-light"
+                ? "h-button min-h-touch w-full rounded-lg border border-accent bg-surface px-4 text-body text-ink placeholder:text-muted focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary-dark focus-visible:ring-offset-2 focus-visible:ring-offset-accent-light"
+                : "h-button min-h-touch w-full rounded-lg border border-border bg-surface px-4 text-body text-ink placeholder:text-muted focus-visible:border-primary focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary-dark focus-visible:ring-offset-2 focus-visible:ring-offset-accent-light"
             }
           />
           {hasError ? (

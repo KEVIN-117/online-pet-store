@@ -18,11 +18,13 @@ describe("NewsletterForm", () => {
         return {
           status: "error",
           fieldError: "Ingresa un correo electrónico válido.",
+          email,
         };
       }
       return {
         status: "success",
         message: "¡Gracias por suscribirte!",
+        email: "",
       };
     });
 
@@ -36,6 +38,7 @@ describe("NewsletterForm", () => {
     expect(alert).toHaveTextContent("Ingresa un correo electrónico válido.");
     expect(input).toHaveAttribute("aria-invalid", "true");
     expect(input).toHaveAttribute("aria-describedby", alert.id);
+    expect(input).toHaveValue("no-es-un-correo");
   });
 
   it("muestra confirmación accesible cuando la suscripción tiene éxito", async () => {
