@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google";
-import { SidebarProviderDemo } from "@/components/ui/SidebarProvider";
 import "./globals.css";
 
 const plusJakartaSans = Plus_Jakarta_Sans({
@@ -23,7 +22,7 @@ export default function RootLayout({
   return (
     <html lang="es" className={plusJakartaSans.variable}>
       <body className="min-h-screen bg-background text-ink font-sans antialiased">
-        <SidebarProviderDemo>{children}</SidebarProviderDemo>
+        {children}
       </body>
     </html>
   );
