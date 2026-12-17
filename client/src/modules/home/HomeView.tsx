@@ -8,6 +8,7 @@ import {
 import Image from "next/image";
 import Link from "next/link";
 import { EmptyState, ProductCard } from "@/components/store";
+import { resolveSafeImageUrl } from "@/lib/safe-image-url";
 import type { HomePetType, HomeProduct } from "./data";
 import { NewsletterForm } from "./NewsletterForm";
 
@@ -39,29 +40,6 @@ const BENEFITS = [
     Icon: RefreshCw,
   },
 ] as const;
-
-const ALLOWED_IMAGE_PROTOCOLS = new Set(["https:", "http:"]);
-
-function resolveSafeImageUrl(url?: string | null): string | undefined {
-  if (!url) return undefined;
-  const trimmed = url.trim();
-  if (!trimmed) return undefined;
-  if (trimmed.startsWith("/")) return trimmed;
-  try {
-    const parsed = new URL(trimmed);
-    if (!ALLOWED_IMAGE_PROTOCOLS.has(parsed.protocol)) return undefined;
-    if (
-      parsed.protocol === "http:" &&
-      parsed.hostname !== "localhost" &&
-      parsed.hostname !== "127.0.0.1"
-    ) {
-      return undefined;
-    }
-    return parsed.toString();
-  } catch {
-    return undefined;
-  }
-}
 
 export function HomeView({ petTypes, bestsellers }: HomeViewProps) {
   const activePetTypes = petTypes.filter((petType) => petType.active);
