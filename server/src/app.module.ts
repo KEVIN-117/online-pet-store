@@ -2,10 +2,10 @@ import { Module } from '@nestjs/common';
 import { EventEmitterModule } from '@nestjs/event-emitter';
 import { ServeStaticModule } from '@nestjs/serve-static';
 import { ThrottlerModule } from '@nestjs/throttler';
-import { join } from 'path';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { envs } from './core/config/envs';
+import { serveStaticOptions } from './core/config/serve-static.options';
 import { PrismaModule } from './core/prisma/prisma.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { CartModule } from './modules/cart/cart.module';
@@ -30,9 +30,7 @@ import { ProductsModule } from './modules/products/products.module';
     NewsletterModule,
     OrdersModule,
     ProductsModule,
-    ServeStaticModule.forRoot({
-      rootPath: join(__dirname, '..', 'public'),
-    }),
+    ServeStaticModule.forRoot(serveStaticOptions),
   ],
   controllers: [AppController],
   providers: [AppService],

@@ -1,5 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { getProductBySlug, listProducts } from "./catalog";
+import { ApiError } from "../errors";
+import {
+  getProductBySlug,
+  listCategories,
+  listPetTypes,
+  listProducts,
+} from "./catalog";
 
 describe("catalog API resources", () => {
   const originalPublicApiUrl = process.env.NEXT_PUBLIC_API_URL;
@@ -71,5 +77,79 @@ describe("catalog API resources", () => {
     expect(calledUrl).toBe(
       "http://api.petshop.test/api/v1/products/alimento%20perro%2F3kg",
     );
+  });
+  const jsonResponse = (body: unknown) =>
+    new Response(JSON.stringify(body), {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    });
+
+  it("listPetTypes devuelve la respuesta cuando tiene la forma { data: [] }", async () => {
+    const payload = {
+      data: [{ id: 1, name: "Perros", slug: "perro", active: true }],
+    };
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(jsonResponse(payload));
+
+    await expect(listPetTypes({ fetchImpl: fetchMock })).resolves.toEqual(
+      payload,
+    );
+  });
+
+  it.each([
+    ["sin data", {}],
+    ["data no es array", { data: "x" }],
+    ["no es un objeto", [1, 2]],
+  ])("listPetTypes lanza InvalidResponse si el JSON %s", async (_name, body) => {
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(jsonResponse(body));
+
+    const error = await listPetTypes({ fetchImpl: fetchMock }).catch(
+      (e: unknown) => e,
+    );
+
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({ error: "InvalidResponse" });
+  });
+
+  it("listPetTypes lanza InvalidResponse si el servidor responde HTML con 200", async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response("<html></html>", {
+        status: 200,
+        headers: { "Content-Type": "text/html" },
+      }),
+    );
+
+    await expect(listPetTypes({ fetchImpl: fetchMock })).rejects.toMatchObject({
+      error: "InvalidResponse",
+    });
+  });
+
+  it("listCategories valida la forma y envía pet_type", async () => {
+    const payload = {
+      data: [{ id: 4, name: "Alimento", slug: "alimento", petTypeId: 1 }],
+    };
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(jsonResponse(payload));
+
+    await expect(
+      listCategories({ pet_type: "perro" }, { fetchImpl: fetchMock }),
+    ).resolves.toEqual(payload);
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      "http://api.petshop.test/api/v1/categories?pet_type=perro",
+    );
+  });
+
+  it("listCategories lanza InvalidResponse si data no es un array", async () => {
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(jsonResponse({ data: null }));
+
+    await expect(
+      listCategories(undefined, { fetchImpl: fetchMock }),
+    ).rejects.toMatchObject({ error: "InvalidResponse" });
   });
 });

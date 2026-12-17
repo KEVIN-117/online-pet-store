@@ -1,4 +1,5 @@
 import { apiRequest, type ApiCallContext } from "../client";
+import { ApiError } from "../errors";
 import type { operations } from "../generated/schema";
 
 export type ListPetTypesResponse =
@@ -16,20 +17,57 @@ export type ListProductsResponse =
 export type ProductDetailResponse =
   operations["getProductBySlug"]["responses"][200]["content"]["application/json"];
 
-export function listPetTypes(
+function hasDataArray(value: unknown): value is { data: unknown[] } {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "data" in value &&
+    Array.isArray(value.data)
+  );
+}
+
+function assertDataArray<T extends { data: unknown[] }>(
+  payload: unknown,
+  isValid: (value: unknown) => value is T,
+): T {
+  if (!isValid(payload)) {
+    throw new ApiError(
+      200,
+      "Invalid response shape: expected { data: [] }",
+      "InvalidResponse",
+      payload,
+    );
+  }
+  return payload;
+}
+
+function isListPetTypesResponse(
+  value: unknown,
+): value is ListPetTypesResponse {
+  return hasDataArray(value);
+}
+
+function isListCategoriesResponse(
+  value: unknown,
+): value is ListCategoriesResponse {
+  return hasDataArray(value);
+}
+
+export async function listPetTypes(
   context?: ApiCallContext,
 ): Promise<ListPetTypesResponse> {
-  return apiRequest<ListPetTypesResponse>("/api/v1/pet-types", {
+  const payload = await apiRequest<unknown>("/api/v1/pet-types", {
     ...context,
     method: "GET",
   });
+  return assertDataArray(payload, isListPetTypesResponse);
 }
 
-export function listCategories(
+export async function listCategories(
   query?: ListCategoriesQuery,
   context?: ApiCallContext,
 ): Promise<ListCategoriesResponse> {
-  return apiRequest<ListCategoriesResponse, ListCategoriesQuery>(
+  const payload = await apiRequest<unknown, ListCategoriesQuery>(
     "/api/v1/categories",
     {
       ...context,
@@ -37,6 +75,7 @@ export function listCategories(
       query,
     },
   );
+  return assertDataArray(payload, isListCategoriesResponse);
 }
 
 export function listProducts(

@@ -58,3 +58,11 @@ export interface ProductDetailResponseDto {
   images: CatalogProductImageRecord[];
   related: ProductSummaryDto[];
 }
+
+export interface PetTypeListResponseDto {
+  data: CatalogPetTypeRecord[];
+}
+
+export interface CategoryListResponseDto {
+  data: CatalogCategoryRecord[];
+}

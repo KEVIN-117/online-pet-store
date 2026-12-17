@@ -67,4 +67,20 @@ describe("getHomePageData", () => {
 
     expect(result).toEqual({ petTypes: [], bestsellers: [] });
   });
+
+  it("degrada a listas vacías si el servidor responde HTML con 200", async () => {
+    process.env.NEXT_PUBLIC_API_URL = "http://api.petshop.test";
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(
+      async () =>
+        new Response("<!doctype html><html></html>", {
+          status: 200,
+          headers: { "Content-Type": "text/html; charset=utf-8" },
+        }),
+    );
+
+    const result = await getHomePageData();
+
+    expect(fetchMock).toHaveBeenCalled();
+    expect(result).toEqual({ petTypes: [], bestsellers: [] });
+  });
 });
